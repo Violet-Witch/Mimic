@@ -35,8 +35,6 @@ export interface Settings {
 	hideFontFolder: boolean; // 파일 탐색기에서 글꼴 폴더 숨기기
 	hidePeopleFolder: boolean; // 파일 탐색기에서 사람 폴더 숨기기 (파일은 그대로라 동기화됨)
 	hideImageFolder: boolean; // 파일 탐색기에서 mimic-images 폴더 숨기기 (직접 정한 사진 폴더는 안 건드림)
-	photoFolder: string; // 사진 가져오기로 기기 사진을 넣을 폴더 (2.11.0)
-	hidePhotoFolder: boolean; // 파일 탐색기에서 사진 가져올 폴더 숨기기 (2.11.0)
 	themePeople: boolean; // 테마를 고를 때 그 테마에 담긴 사람도 사람 목록에 더하기
 	/** 1.7.0까지 설정 안에 있던 사람 목록. 켤 때 사람 폴더의 '기본' 그룹으로 옮기고 비움 */
 	legacyPeople: Partial<Record<Skin, Person[]>>;
@@ -74,7 +72,7 @@ const presetOf = (l: LookValues): string => (noColors(l) ? l.mode : "custom");
 export function defaults(): Settings {
 	const skins = {} as Record<Skin, SkinSettings>;
 	for (const { id } of SKINS) skins[id] = skinDefaults(id);
-	return { tab: "kakao", skins, legacyThemes: [], memoScope: [], imageFolder: "", hideThemeFolder: true, hideFontFolder: true, hidePeopleFolder: true, hideImageFolder: true, photoFolder: "", hidePhotoFolder: false, themePeople: true, legacyPeople: {} };
+	return { tab: "kakao", skins, legacyThemes: [], memoScope: [], imageFolder: "", hideThemeFolder: true, hideFontFolder: true, hidePeopleFolder: true, hideImageFolder: true, themePeople: true, legacyPeople: {} };
 }
 
 const people = cleanPeople;
@@ -90,8 +88,6 @@ export function loadSettings(saved: any): Settings {
 	if (typeof saved.hideFontFolder === "boolean") s.hideFontFolder = saved.hideFontFolder;
 	if (typeof saved.hidePeopleFolder === "boolean") s.hidePeopleFolder = saved.hidePeopleFolder;
 	if (typeof saved.hideImageFolder === "boolean") s.hideImageFolder = saved.hideImageFolder;
-	if (typeof saved.photoFolder === "string") s.photoFolder = saved.photoFolder;
-	if (typeof saved.hidePhotoFolder === "boolean") s.hidePhotoFolder = saved.hidePhotoFolder;
 	if (typeof saved.themePeople === "boolean") s.themePeople = saved.themePeople;
 	const keepOld = (id: Skin, list: Person[]) => { if (list.length) s.legacyPeople[id] = list; };
 	for (const { id } of SKINS) keepOld(id, people(saved.legacyPeople?.[id], id));
@@ -164,39 +160,6 @@ export function explorerHideCss(folder: string): string {
 export function toggleScope(list: string[], path: string, on: boolean): string[] {
 	const rest = list.filter((x) => x.replace(/\/$/, "") !== path);
 	return on ? [...rest, path] : rest;
-}
-
-/** 사진 고르기 창에 쓰는 파일 모양 (TFile의 일부) */
-export interface PickPhoto { path: string; name: string; stat?: { ctime?: number; mtime?: number } }
-
-const hiddenPath = (p: string) => p.split("/").some((x) => x.startsWith("."));
-const photoTime = (f: PickPhoto) => Math.max(f.stat?.ctime ?? 0, f.stat?.mtime ?? 0);
-
-/** 사진 고르기 창에 띄울 사진: 볼트의 그림 파일을 폴더(안쪽까지)·이름으로 좁혀 최근 것부터 (2.11.0) */
-export function photoChoices<T extends PickPhoto>(files: T[], folder: string, query: string): T[] {
-	const q = query.trim().toLowerCase();
-	const dir = folder.replace(/^\/+|\/+$/g, "");
-	return files
-		.filter((f) => IMAGE_EXT.test(f.name) && !hiddenPath(f.path))
-		.filter((f) => !dir || f.path.startsWith(dir + "/"))
-		.filter((f) => !q || f.name.toLowerCase().includes(q))
-		.sort((a, b) => photoTime(b) - photoTime(a) || a.path.localeCompare(b.path, "ko", { numeric: true }));
-}
-
-/** 그림이 든 폴더 목록 (그 위쪽 폴더도 넣어서 위쪽 폴더로 좁히면 안쪽까지 나옴) */
-export function photoFolders(files: PickPhoto[]): string[] {
-	const out = new Set<string>();
-	for (const f of files) {
-		if (!IMAGE_EXT.test(f.name) || hiddenPath(f.path)) continue;
-		const parts = f.path.split("/").slice(0, -1);
-		for (let i = 1; i <= parts.length; i++) out.add(parts.slice(0, i).join("/"));
-	}
-	return [...out].sort((a, b) => a.localeCompare(b, "ko", { numeric: true }));
-}
-
-/** 고른 순서 목록에서 한 장 켜고 끄기: 없으면 끝에 붙이고, 있으면 빼서 뒤 번호가 당겨짐 */
-export function togglePick(list: string[], path: string): string[] {
-	return list.includes(path) ? list.filter((x) => x !== path) : [...list, path];
 }
 
 /** 이름이 바뀐 파일·폴더를 따라간 경로 (폴더면 그 안쪽도). 상관없으면 그대로 (2.11.0) */
@@ -318,21 +281,6 @@ export default class Mimic extends Plugin {
 			id: "make-guide",
 			name: "사용법 노트 만들기",
 			callback: () => void this.makeGuide(),
-		});
-		this.addCommand({
-			id: "pick-photos",
-			name: "사진 넣기",
-			editorCallback: (editor: Editor, view: any) => new PhotoPickModal(this.app, editor, view?.file?.path ?? "").open(),
-		});
-		this.addCommand({
-			id: "import-photos",
-			name: "사진 가져오기",
-			callback: () => {
-				// 노트를 편집 중이면 가져온 사진을 커서 자리에도 넣음
-				const view: any = (this.app.workspace as any).getActiveViewOfType?.(MarkdownView);
-				const editing = view && view.getMode?.() === "source" ? view : null;
-				void this.pickAndImportPhotos(editing?.editor ?? null, editing?.file?.path ?? "");
-			},
 		});
 		this.addCommand({
 			id: "make-theme-template",
@@ -576,53 +524,6 @@ export default class Mimic extends Plugin {
 		return d === "/" ? "" : d;
 	}
 
-	/** 사진 가져올 폴더 경로 (안 정했으면 "") */
-	photoDir(): string {
-		const d = normalizePath(this.settings.photoFolder.trim());
-		return d === "/" ? "" : d;
-	}
-
-	/**
-	 * 기기에서 고른 사진 여러 장을 사진 가져올 폴더에 원래 이름으로 저장 (2.11.0).
-	 * 이름이 겹치면 번호를 붙이고, 내용까지 같은 파일이 이미 있으면 그걸 씀. 그림이 아닌 파일은 건너뜀
-	 */
-	async importPhotos(files: File[]): Promise<{ saved: string[]; skipped: number }> {
-		const dir = this.photoDir();
-		const saved: string[] = [];
-		let skipped = 0;
-		if (!dir) return { saved, skipped: files.length };
-		for (const file of files) {
-			const ext = imageExtOf(file);
-			if (!ext) {
-				skipped++;
-				continue;
-			}
-			const base = file.name.replace(/\.[^.]+$/, "");
-			saved.push(await this.saveFile(dir, base, "사진", ext, new Uint8Array(await file.arrayBuffer()), IMAGE_EXT));
-		}
-		return { saved, skipped };
-	}
-
-	/**
-	 * 사진 가져오기: 폰은 사진만 받는 고르기 창이라 보통 갤러리가 뜸.
-	 * 편집 중인 노트(editor)가 있으면 저장한 사진을 고른 순서대로 커서 자리에 한 묶음으로 넣음 (설정 버튼은 저장만)
-	 */
-	async pickAndImportPhotos(editor?: Editor | null, sourcePath = "") {
-		if (!this.photoDir()) {
-			new Notice("설정에서 사진 가져올 폴더를 먼저 정합니다.");
-			return;
-		}
-		const files = await pickFiles("image/*", true);
-		if (files.length) await this.importFromDevice(files, editor, sourcePath);
-	}
-
-	/** 고른 기기 사진을 저장하고, 편집 중인 노트가 있으면 커서 자리에도 넣고 알림 */
-	async importFromDevice(files: File[], editor?: Editor | null, sourcePath = "") {
-		const { saved, skipped } = await this.importPhotos(files);
-		if (editor && saved.length) insertText(editor, saved.map((p) => photoLine(this.app, p, sourcePath)).join("\n"));
-		new Notice(`사진 ${saved.length}장을 ${this.photoDir()} 폴더에 넣었습니다.${editor && saved.length ? " 노트에도 넣었습니다." : ""}${skipped ? ` 그림이 아닌 파일 ${skipped}개는 건너뛰었습니다.` : ""}`);
-	}
-
 	/**
 	 * 사진 찾기: 적은 경로 그대로 → 사진 폴더 안 그 이름 → (확장자 없이 썼으면) 사진 폴더 안 같은 이름의 그림 → 볼트 전체에서 링크처럼
 	 */
@@ -722,7 +623,6 @@ export default class Mimic extends Plugin {
 		if (this.settings.hideFontFolder) parts.push(explorerHideCss(FONT_FOLDER));
 		if (this.settings.hidePeopleFolder) parts.push(explorerHideCss(PEOPLE_FOLDER));
 		if (this.settings.hideImageFolder) parts.push(explorerHideCss(IMAGE_FALLBACK_FOLDER));
-		if (this.settings.hidePhotoFolder && this.photoDir()) parts.push(explorerHideCss(this.photoDir()));
 		if (this.styleEl) this.styleEl.textContent = parts.join("\n");
 		return bad;
 	}
@@ -739,10 +639,6 @@ export default class Mimic extends Plugin {
 		if (s.imageFolder) {
 			const d = movedPath(normalizePath(s.imageFolder), oldPath, newPath);
 			if (d !== normalizePath(s.imageFolder)) { s.imageFolder = d; dirty = true; }
-		}
-		if (s.photoFolder) {
-			const d = movedPath(normalizePath(s.photoFolder), oldPath, newPath);
-			if (d !== normalizePath(s.photoFolder)) { s.photoFolder = d; dirty = true; }
 		}
 		for (const { id } of SKINS) {
 			const l = s.skins[id].look;
@@ -763,7 +659,6 @@ export default class Mimic extends Plugin {
 		const scope = s.memoScope.filter((x) => !gonePath(x, path));
 		if (scope.length !== s.memoScope.length) { s.memoScope = scope; dirty = true; }
 		if (s.imageFolder && gonePath(normalizePath(s.imageFolder), path)) { s.imageFolder = ""; dirty = true; }
-		if (s.photoFolder && gonePath(normalizePath(s.photoFolder), path)) { s.photoFolder = ""; dirty = true; }
 		for (const { id } of SKINS) {
 			const k = s.skins[id];
 			if (!k.look.font.startsWith("file:") || !gonePath(k.look.font.slice(5), path)) continue;
@@ -1369,20 +1264,6 @@ const CSS_HINT: Record<Skin, string> = {
 	dc: ".mimic-dc-nick { color: pink; }",
 };
 
-/** 볼트 사진 한 장의 사진 줄. 링크 모양은 옵시디언 설정(위키 링크·마크다운 링크, 경로 모양)을 따름 */
-export function photoLine(app: App, path: string, sourcePath: string): string {
-	const fm: any = (app as any).fileManager;
-	const f = app.vault.getAbstractFileByPath(path);
-	const link = f instanceof TFile && fm?.generateMarkdownLink ? fm.generateMarkdownLink(f, sourcePath) : `[[${path}]]`;
-	return link.startsWith("!") ? link : "!" + link;
-}
-
-/** 기기에서 고른 파일의 그림 확장자 (그림이 아니면 "") */
-export function imageExtOf(file: { name: string; type: string }): string {
-	const ext = (/\.([a-z0-9]+)$/i.exec(file.name)?.[1] ?? file.type.replace(/^image\//, "").replace("jpeg", "jpg").replace("svg+xml", "svg")).toLowerCase();
-	return IMAGE_EXT.test("." + ext) ? ext : "";
-}
-
 /** 기기의 파일 고르기 창 (컴퓨터·폰 모두). 고르지 않고 닫으면 끝나지 않음 */
 export function pickFile(accept: string): Promise<File | null> {
 	return pickFiles(accept, false).then((list) => list[0] ?? null);
@@ -1656,27 +1537,6 @@ class MimicSettingTab extends PluginSettingTab {
 			folder.setDesc(folderState());
 			await this.save();
 		}));
-
-		const photos = new Setting(el).setName("사진 가져올 폴더");
-		const photoState = () => {
-			const d = pl.photoDir();
-			if (!d) return "폴더를 정하면 휴대폰 갤러리나 컴퓨터의 사진을 여러 장 한 번에 이 폴더로 가져올 수 있습니다.";
-			return pl.app.vault.getAbstractFileByPath(d) ? "가져오기를 누르고 사진을 고르면 이 폴더에 들어갑니다." : "아직 없는 폴더입니다. 사진을 가져오면 만들어집니다.";
-		};
-		photos.setDesc(photoState());
-		photos.addText((t) => t.setPlaceholder("예: 사진/가져온 사진").setValue(pl.settings.photoFolder).onChange(async (v) => {
-			pl.settings.photoFolder = v.trim().replace(/^\/+|\/+$/g, "");
-			photos.setDesc(photoState());
-			await this.save();
-		}));
-		photos.addButton((b) => b.setButtonText("가져오기").onClick(() => void pl.pickAndImportPhotos()));
-		new Setting(el)
-			.setName("탐색기에서 사진 가져올 폴더 숨기기")
-			.setDesc("파일 탐색기에서 사진 가져올 폴더를 감춥니다. 사진은 그대로 있고 노트와 사진 넣기 창에서 그대로 보입니다.")
-			.addToggle((t) => t.setValue(pl.settings.hidePhotoFolder).onChange(async (v) => {
-				pl.settings.hidePhotoFolder = v;
-				await this.save();
-			}));
 
 		new Setting(el)
 			.setName("탐색기에서 테마 폴더 숨기기")
@@ -2036,8 +1896,8 @@ class MimicSettingTab extends PluginSettingTab {
 
 	/** 기기에서 고른 그림: 이름을 물어서 사진 폴더에 저장하고 칸을 채움 */
 	private takeImage(file: File, hint: string, put: (v: string) => Promise<void>) {
-		const ext = imageExtOf(file);
-		if (!ext) {
+		const ext = (/\.([a-z0-9]+)$/i.exec(file.name)?.[1] ?? file.type.replace(/^image\//, "").replace("jpeg", "jpg").replace("svg+xml", "svg")).toLowerCase();
+		if (!IMAGE_EXT.test("." + ext)) {
 			new Notice("그림 파일이 아닙니다.");
 			return;
 		}
@@ -2729,109 +2589,3 @@ class ImportModal extends Modal {
 }
 
 Mimic.SettingTabForTest = MimicSettingTab;
-
-/**
- * 사진 넣기 (2.11.0): 볼트 사진을 작은 그림으로 최근 것부터 보여 주고, 누른 순서대로 번호를 붙여
- * 넣기를 누르면 커서 자리에 그 순서대로 사진 줄을 넣음 (이어진 사진 줄이라 한 묶음이 됨)
- */
-export class PhotoPickModal extends Modal {
-	static PAGE = 60;
-	picks: string[] = [];
-	private folder = "";
-	private query = "";
-	private shown = PhotoPickModal.PAGE;
-	private gridEl!: HTMLElement;
-	private moreEl!: HTMLElement;
-	private countEl!: HTMLElement;
-	private insertBtn!: HTMLButtonElement;
-	private tiles = new Map<string, HTMLElement>();
-
-	constructor(app: App, private editor: Editor, private sourcePath: string) {
-		super(app);
-	}
-
-	onOpen() {
-		this.titleEl.setText("사진 넣기");
-		this.modalEl.addClass("mimic-pick-modal");
-		const bar = this.contentEl.createDiv({ cls: "mimic-pick-bar" });
-		const search = bar.createEl("input", { type: "search", cls: "mimic-pick-search", attr: { placeholder: "파일 이름 찾기" } }) as HTMLInputElement;
-		search.addEventListener("input", () => {
-			this.query = search.value;
-			this.shown = PhotoPickModal.PAGE;
-			this.render();
-		});
-		const select = bar.createEl("select", { cls: "dropdown mimic-pick-folder" }) as HTMLSelectElement;
-		select.createEl("option", { text: "모든 폴더", attr: { value: "" } });
-		for (const d of photoFolders(this.app.vault.getFiles())) select.createEl("option", { text: d, attr: { value: d } });
-		select.addEventListener("change", () => {
-			this.folder = select.value;
-			this.shown = PhotoPickModal.PAGE;
-			this.render();
-		});
-		this.gridEl = this.contentEl.createDiv({ cls: "mimic-pick-grid" });
-		this.moreEl = this.contentEl.createDiv({ cls: "mimic-pick-more" });
-		const foot = this.contentEl.createDiv({ cls: "mimic-pick-foot" });
-		this.countEl = foot.createSpan({ cls: "mimic-pick-count" });
-		const clear = foot.createEl("button", { text: "비우기" });
-		clear.onclick = () => {
-			this.picks = [];
-			this.marks();
-		};
-		this.insertBtn = foot.createEl("button", { cls: "mod-cta", text: "넣기" }) as HTMLButtonElement;
-		this.insertBtn.onclick = () => this.insert();
-		this.render();
-	}
-
-	private render() {
-		this.gridEl.empty();
-		this.moreEl.empty();
-		this.tiles.clear();
-		const list = photoChoices(this.app.vault.getFiles(), this.folder, this.query);
-		if (!list.length) this.gridEl.createDiv({ cls: "mimic-pick-empty", text: this.query || this.folder ? "찾는 사진이 없습니다." : "볼트에 사진이 없습니다." });
-		for (const f of list.slice(0, this.shown)) {
-			const tile = this.gridEl.createDiv({ cls: "mimic-pick-tile", attr: { title: f.path } });
-			const img = tile.createEl("img", { attr: { loading: "lazy", alt: f.name } }) as HTMLImageElement;
-			img.src = this.app.vault.getResourcePath(f);
-			tile.createSpan({ cls: "mimic-pick-num" });
-			tile.onclick = () => {
-				this.picks = togglePick(this.picks, f.path);
-				this.marks();
-			};
-			this.tiles.set(f.path, tile);
-		}
-		if (list.length > this.shown) {
-			const more = this.moreEl.createEl("button", { text: `더 보기 (${list.length - this.shown}장 더 있습니다)` });
-			more.onclick = () => {
-				this.shown += PhotoPickModal.PAGE;
-				this.render();
-			};
-		}
-		this.marks();
-	}
-
-	/** 고른 사진에 번호. 그림은 다시 그리지 않음 */
-	private marks() {
-		for (const [path, tile] of this.tiles) {
-			const n = this.picks.indexOf(path) + 1;
-			tile.toggleClass("is-picked", n > 0);
-			(tile.querySelector(".mimic-pick-num") as HTMLElement | null)?.setText(n ? String(n) : "");
-		}
-		this.countEl?.setText(this.picks.length ? `${this.picks.length}장 골랐습니다` : "넣을 사진을 누릅니다");
-		if (this.insertBtn) this.insertBtn.disabled = !this.picks.length;
-	}
-
-	/** 고른 순서대로 사진 줄 */
-	lines(): string[] {
-		return this.picks.map((p) => photoLine(this.app, p, this.sourcePath));
-	}
-
-	insert() {
-		if (!this.picks.length) return;
-		insertText(this.editor, this.lines().join("\n"));
-		this.close();
-	}
-
-	onClose() {
-		this.contentEl.empty();
-	}
-}

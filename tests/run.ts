@@ -2,7 +2,7 @@
 // 실행: npm test
 import { MarkdownView, Platform, drawn, fakeApp, fakeEditor, icons, notices, opened } from "obsidian";
 import { themeTemplate } from "../src/theme-template";
-import Mimic, { PhotoPickModal, imageExtOf, photoChoices, photoFolders, togglePick, DEFAULT_COLORS, THANKS, defaultColor, explorerHideCss, isMimicData, scopeSummary, toggleScope, movedPath, gonePath } from "../src/main";
+import Mimic, { DEFAULT_COLORS, THANKS, defaultColor, explorerHideCss, isMimicData, scopeSummary, toggleScope, movedPath, gonePath } from "../src/main";
 import { SKINS, TEMPLATES, bodyStart, fillTemplate, findBlockLine, formatDate, formatTime, parseBoard, parseCounts, parseKakao, parseMemo, parseTwitter, parseWho, photoLinks, splitPhotos, templateInsert } from "../src/parse";
 import { MIMIC_GOTHIC, bundleParts, decodeDataUrl, decodeFontUrl, fontDataUrl, fontKind, snippetFonts, fileFamily, fontCss, mergePeople, readBundle, readThemeFile, safeName, scopeCss, themeLabel } from "../src/themes";
 
@@ -228,7 +228,7 @@ function put(pl: any, skin: string, list: any[]) {
 		await pl.onload();
 		const s = pl.settings;
 		check("코드블록 네 개", Object.keys(pl.processors).sort().join() === "mimic-dc,mimic-eta,mimic-kakao,mimic-twitter", Object.keys(pl.processors));
-		check("틀 넣기 명령 다섯 개 + 사용법 노트 + 사진 넣기·가져오기 + 테마 틀", pl.commands.map((c: any) => c.name).join() === "카톡 틀 넣기,에타 틀 넣기,디씨 틀 넣기,트위터 틀 넣기,사과의 메모장 틀 넣기,사용법 노트 만들기,사진 넣기,사진 가져오기,테마 파일 틀 만들기", pl.commands.map((c: any) => c.name));
+		check("틀 넣기 명령 다섯 개 + 사용법 노트 + 테마 틀", pl.commands.map((c: any) => c.name).join() === "카톡 틀 넣기,에타 틀 넣기,디씨 틀 넣기,트위터 틀 넣기,사과의 메모장 틀 넣기,사용법 노트 만들기,테마 파일 틀 만들기", pl.commands.map((c: any) => c.name));
 		put(pl, "kakao", [{ name: "민지", image: "사진/민지.png", color: "" }]);
 		put(pl, "twitter", [{ name: "@yupi", image: "[[yupi.jpg]]", color: "" }]);
 		check("이름으로 사진", pl.avatarUrl("kakao", "민지", "") === "app://vault/사진/민지.png");
@@ -692,14 +692,6 @@ function put(pl: any, skin: string, list: any[]) {
 		check("미믹 사진 폴더 숨기기: 처음엔 켜짐", !!hideI && hideI.parts[0].value === true && pl.settings.hideImageFolder === true);
 		await hideI.parts[0].change(false);
 		check("미믹 사진 폴더 숨기기 끄면 저장됨", pl.settings.hideImageFolder === false && pl.data.hideImageFolder === false);
-		const pf = rs.find((r: any) => r.name === "사진 가져올 폴더");
-		check("사진 가져올 폴더 칸과 가져오기 버튼", !!pf && pf.parts[0].kind === "text" && pf.parts[1]?.kind === "button" && pf.parts[1].text === "가져오기");
-		await pf.parts[0].change("/사진/가져온 사진/");
-		check("사진 가져올 폴더 앞뒤 / 정리해서 저장", pl.settings.photoFolder === "사진/가져온 사진" && pl.data.photoFolder === "사진/가져온 사진");
-		const hideF = rs.find((r: any) => r.name === "탐색기에서 사진 가져올 폴더 숨기기");
-		check("사진 가져올 폴더 숨기기: 처음엔 꺼짐", !!hideF && hideF.parts[0].value === false);
-		await hideF.parts[0].change(true);
-		check("켜면 저장되고 그 폴더 숨기기 CSS", pl.settings.hidePhotoFolder === true && pl.data.hidePhotoFolder === true);
 		check("숨기기 CSS: 그 폴더 줄만, 따옴표 걸러냄", explorerHideCss("mimic-themes").includes('.nav-folder-title[data-path="mimic-themes"]') && explorerHideCss('an"b\\c').includes('data-path="anbc"'));
 		pl.settings.tab = "kakao";
 		put(pl, "kakao", [{ name: "민지", image: "", color: "" }]);
@@ -960,7 +952,6 @@ body { --text-normal: red; }
 		const s = pl.settings;
 		s.memoScope = ["메모", "일기/오늘.md", "메모장"];
 		s.imageFolder = "사진/프로필";
-		s.photoFolder = "사진/가져옴";
 		s.skins.kakao.look.font = "mimic-fonts/손글씨.ttf".replace(/^/, "file:");
 		s.skins.memo.look.font = "file:mimic-fonts/손글씨.ttf";
 		s.skins.memo.theme = "내것";
@@ -969,79 +960,13 @@ body { --text-normal: red; }
 		pl.pathRenamed("mimic-fonts/손글씨.ttf", "mimic-fonts/새 손글씨.ttf");
 		check("이름이 바뀌면 메모장으로 볼 곳이 따라감", JSON.stringify(s.memoScope) === JSON.stringify(["글", "일기/오늘.md", "메모장"]), JSON.stringify(s.memoScope));
 		check("이름이 바뀌면 사진 폴더도", s.imageFolder === "그림/프로필");
-		check("이름이 바뀌면 사진 가져올 폴더도", s.photoFolder === "그림/가져옴");
 		check("글꼴 파일 이름이 바뀌면 그 글꼴을 쓰던 탭도", s.skins.kakao.look.font === "file:mimic-fonts/새 손글씨.ttf" && s.skins.memo.look.font === "file:mimic-fonts/새 손글씨.ttf");
 		pl.pathDeleted("일기");
 		pl.pathDeleted("그림");
 		pl.pathDeleted("mimic-fonts/새 손글씨.ttf");
 		check("지우면 메모장으로 볼 곳에서 빠짐", JSON.stringify(s.memoScope) === JSON.stringify(["글", "메모장"]), JSON.stringify(s.memoScope));
-		check("사진 폴더를 지우면 비움", s.imageFolder === "" && s.photoFolder === "");
+		check("사진 폴더를 지우면 비움", s.imageFolder === "");
 		check("글꼴 파일을 지우면 그 탭은 기본 글꼴, 고른 테마는 사용자 설정", s.skins.kakao.look.font === "" && s.skins.memo.look.font === "" && s.skins.memo.theme === "custom");
-	}
-
-	console.log("사진 넣기");
-	{
-		const f = (path: string, t: number) => ({ path, name: path.replace(/^.*\//, ""), stat: { ctime: t, mtime: t } });
-		const files = [f("사진/여행/바다.jpg", 3), f("사진/고양이.png", 5), f("노트.md", 9), f("짤/웃김.gif", 1), f(".trash/숨김.png", 8), f("사진/여행/산.webp", 7)];
-		const names = (l: any[]) => l.map((x) => x.name).join(",");
-		check("그림만, 최근 것부터, 숨은 폴더는 빼고", names(photoChoices(files, "", "")) === "산.webp,고양이.png,바다.jpg,웃김.gif", names(photoChoices(files, "", "")));
-		check("폴더로 좁히면 안쪽 폴더까지", names(photoChoices(files, "사진", "")) === "산.webp,고양이.png,바다.jpg");
-		check("이름으로 찾기 (대소문자 상관없이)", names(photoChoices([...files, f("A/Cat.PNG", 0)], "", "cat")) === "Cat.PNG");
-		check("폴더 목록은 위쪽 폴더도", JSON.stringify(photoFolders(files)) === '["사진","사진/여행","짤"]', photoFolders(files));
-		let picks: string[] = [];
-		for (const p of ["a", "b", "c"]) picks = togglePick(picks, p);
-		picks = togglePick(picks, "b");
-		check("다시 누르면 빠지고 뒤 번호가 당겨짐", JSON.stringify(picks) === '["a","c"]');
-		check("빠졌던 사진을 다시 누르면 맨 뒤", JSON.stringify(togglePick(picks, "b")) === '["a","c","b"]');
-		const app: any = fakeApp(["사진/고양이.png", "사진/여행/바다.jpg"]);
-		const ed = fakeEditor("앞");
-		const m = new PhotoPickModal(app, ed, "노트.md");
-		m.picks = ["사진/여행/바다.jpg", "사진/고양이.png"];
-		check("링크 설정을 못 읽으면 경로 그대로 사진 줄", JSON.stringify(m.lines()) === '["![[사진/여행/바다.jpg]]","![[사진/고양이.png]]"]', m.lines());
-		app.fileManager = { generateMarkdownLink: (file: any) => `[[${file.name}]]` };
-		m.insert();
-		check("넣기: 고른 순서대로 줄마다, 줄 중간이면 줄 바꿔서", ed.text === "앞\n![[바다.jpg]]\n![[고양이.png]]", ed.text);
-		const got = splitPhotos(ed.text.split("\n")).filter((x) => x.kind === "photos");
-		check("넣은 사진 줄은 한 묶음", got.length === 1 && (got[0] as any).links.length === 2, got);
-		app.fileManager = { generateMarkdownLink: (file: any) => `![](${file.name})` };
-		check("이미 느낌표가 붙은 링크는 그대로", m.lines()[0] === "![](바다.jpg)");
-	}
-
-	console.log("사진 가져오기");
-	{
-		const app: any = fakeApp([["사진/가져옴/바다.jpg", new Uint8Array([1, 2])]]);
-		const pl: any = new (Mimic as any)(app);
-		await pl.onload();
-		notices.length = 0;
-		await pl.pickAndImportPhotos();
-		check("폴더를 안 정했으면 알림만", notices[0] === "설정에서 사진 가져올 폴더를 먼저 정합니다.", notices);
-		pl.settings.photoFolder = "사진/가져옴";
-		const r = await pl.importPhotos([
-			new File([new Uint8Array([9])], "바다.jpg", { type: "image/jpeg" }),
-			new File([new Uint8Array([1, 2])], "바다.jpg", { type: "image/jpeg" }),
-			new File([new Uint8Array([3])], "IMG_0001.HEIC", { type: "image/heic" }),
-			new File([new Uint8Array([4])], "image", { type: "image/png" }),
-			new File([new Uint8Array([5])], "메모.txt", { type: "text/plain" }),
-		]);
-		check("이름이 겹치면 번호, 내용까지 같으면 있는 파일, 이름 없이 오면 형식으로 확장자", JSON.stringify(r.saved) === '["사진/가져옴/바다 2.jpg","사진/가져옴/바다.jpg","사진/가져옴/image.png"]', r);
-		check("그림이 아닌 파일·모르는 형식은 건너뜀", r.skipped === 2, r);
-		check("확장자 알아보기", imageExtOf({ name: "a.JPEG", type: "" }) === "jpeg" && imageExtOf({ name: "blob", type: "image/jpeg" }) === "jpg" && imageExtOf({ name: "a.pdf", type: "" }) === "");
-		const ed = fakeEditor("앞");
-		pl.app.fileManager = { generateMarkdownLink: (file: any) => `[[${file.name}]]` };
-		notices.length = 0;
-		await pl.importFromDevice([new File([new Uint8Array([7])], "산.png", { type: "image/png" }), new File([new Uint8Array([8])], "강.png", { type: "image/png" })], ed, "노트.md");
-		check("편집 중이면 가져온 사진을 고른 순서대로 커서 자리에 한 묶음", ed.text === "앞\n![[산.png]]\n![[강.png]]", ed.text);
-		check("알림에 노트에도 넣었다고", notices[0] === "사진 2장을 사진/가져옴 폴더에 넣었습니다. 노트에도 넣었습니다.", notices);
-		notices.length = 0;
-		const n = pl.app.files.length;
-		await pl.importFromDevice([new File([new Uint8Array([6])], "들.png", { type: "image/png" })], null);
-		check("편집 중이 아니면(설정 버튼) 저장만", pl.app.files.length === n + 1 && notices[0] === "사진 1장을 사진/가져옴 폴더에 넣었습니다.", notices);
-		pl.styleEl = { textContent: "" };
-		pl.updateCss();
-		check("숨기기 꺼져 있으면 그 폴더 CSS 없음", !pl.styleEl.textContent.includes('data-path="사진/가져옴"'));
-		pl.settings.hidePhotoFolder = true;
-		pl.updateCss();
-		check("숨기기 켜면 그 폴더 CSS", pl.styleEl.textContent.includes('data-path="사진/가져옴"'), pl.styleEl.textContent);
 	}
 
 	console.log(failed ? `\n실패 ${failed}개` : "\n전부 통과");
