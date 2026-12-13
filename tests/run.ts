@@ -3,7 +3,7 @@
 import { MarkdownView, Platform, drawn, fakeApp, fakeEditor, icons, notices, opened } from "obsidian";
 import { themeTemplate } from "../src/theme-template";
 import Mimic, { DEFAULT_COLORS, THANKS, defaultColor, explorerHideCss, isMimicData, scopeSummary, toggleScope, movedPath, gonePath } from "../src/main";
-import { SKINS, TEMPLATES, bodyStart, fillTemplate, findBlockLine, formatDate, formatTime, parseBoard, parseCounts, parseKakao, parseMemo, parseTwitter, parseWho, photoLinks, splitPhotos, templateInsert } from "../src/parse";
+import { SKINS, TEMPLATES, bodyStart, fillTemplate, findBlockLine, formatDate, formatTime, parseBoard, parseCounts, parseKakao, parseMemo, parseTwitter, parseWho, photoLinks, lineParts, splitPhotos, templateInsert } from "../src/parse";
 import { MIMIC_GOTHIC, bundleParts, decodeDataUrl, decodeFontUrl, fontDataUrl, fontKind, snippetFonts, fileFamily, fontCss, mergePeople, readBundle, readThemeFile, safeName, scopeCss, themeLabel } from "../src/themes";
 
 let failed = 0;
@@ -49,10 +49,24 @@ function put(pl: any, skin: string, list: any[]) {
 		const b = parseBoard("본문\n---\n![[a.png]]\n![[b.png]]\n\n![[c.png]]\n귀엽다\n![[d.png]]\n글쓴이: ![[e.png]]\n![[f.png]]\nㄴ ![[g.png]]\n![[h.png]]");
 		const ct = b.comments.map((c) => c.text);
 		check("댓글: 이어진 사진 줄은 한 댓글", ct[0] === "![[a.png]]\n![[b.png]]", ct);
-		check("댓글: 빈 줄 뒤 사진은 새 댓글", ct[1] === "![[c.png]]", ct);
-		check("댓글: 글 댓글 아래 사진은 따로", ct[2] === "귀엽다" && ct[3] === "![[d.png]]", ct);
-		check("댓글: 글쓴이 사진도 이어 묶음", b.comments[4]?.writer && ct[4] === "![[e.png]]\n![[f.png]]", ct);
-		check("답글: 이어진 사진 줄은 한 답글", b.comments[4]?.replies[0]?.text === "![[g.png]]\n![[h.png]]" && b.comments.length === 5, b.comments[4]);
+		check("댓글: 빈 줄 뒤 사진은 새 댓글", ct[1].startsWith("![[c.png]]"), ct);
+		check("댓글: 사진 아래 글, 그 아래 사진까지 한 댓글", ct[1] === "![[c.png]]\n귀엽다\n![[d.png]]", ct);
+		check("댓글: 글쓴이 댓글은 새로, 사진도 이어 묶음", b.comments[2]?.writer && ct[2] === "![[e.png]]\n![[f.png]]", ct);
+		check("답글: 이어진 사진 줄은 한 답글", b.comments[2]?.replies[0]?.text === "![[g.png]]\n![[h.png]]" && b.comments.length === 3, b.comments[2]);
+
+		// 사진 앞뒤에 글자 (2.11.1)
+		check("섞인 줄 나누기", JSON.stringify(lineParts("앞 ![[a.png]] ![[b.png]]뒤")) === JSON.stringify([{ kind: "text", text: "앞" }, { kind: "photos", links: ["a.png", "b.png"] }, { kind: "text", text: "뒤" }]), lineParts("앞 ![[a.png]] ![[b.png]]뒤"));
+		check("코드 안 링크는 글자", lineParts("`![[a.png]]` 글") === null);
+		check("노트 임베드는 글자", lineParts("![[노트]] 글") === null);
+		const mix = splitPhotos(["안녕 ![[a.png]]", "![[b.png]] 귀엽다", "끝"]);
+		check("같은 줄 글자·사진도 차례로, 이어진 사진은 한 덩어리", JSON.stringify(mix) === JSON.stringify([
+			{ kind: "text", lines: ["안녕"] }, { kind: "photos", links: ["a.png", "b.png"] }, { kind: "text", lines: ["귀엽다", "끝"] },
+		]), mix);
+		const b2 = parseBoard("본문\n---\n이거 봐\n![[a.png]]\n귀엽지\n다음 댓글\nㄴ 답글 ![[b.png]] 끝\n![[c.png]]\n\n![[d.png]]오\n글쓴이: 고마워");
+		const c2 = b2.comments.map((c) => c.text);
+		check("댓글: 글 → 사진 → 글 한 댓글, 글끼리는 따로", c2[0] === "이거 봐\n![[a.png]]\n귀엽지" && c2[1] === "다음 댓글", c2);
+		check("답글: 같은 줄 글자 사이 사진, 아래 사진 줄도 같은 답글", b2.comments[1].replies[0]?.text === "답글 ![[b.png]] 끝\n![[c.png]]", b2.comments[1].replies);
+		check("댓글: 사진 뒤에 붙여 쓴 글자, 그 아래 글쓴이 댓글은 새로", c2[2] === "![[d.png]]오" && c2[3] === "고마워" && b2.comments[3].writer, c2);
 	}
 
 	console.log("카톡");

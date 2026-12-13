@@ -576,3 +576,6 @@
 .mimic-kakao-stack > :not(:first-child)::before { display: none; }
 .mimic-kakao-stack > .mimic-photos { width: 240px; max-width: 100%; }
 .mimic-memo-line > .mimic-photos { width: 220px; max-width: 100%; }
+.mimic-memo-stack { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.mimic-memo-row.is-mine .mimic-memo-stack { align-items: flex-end; }
+.mimic-memo-stack > .mimic-photos { width: 220px; max-width: 100%; }

@@ -352,6 +352,23 @@ export function renderMemo(items: MemoItem[], prev: MemoItem | null, ctx: Render
 			const line = el(col, "div", "mimic-memo-line");
 			photoGroup(line, links, ctx);
 			if (last.time) el(line, "span", "mimic-memo-time", last.time);
+		} else if (photoPieces([it.text], ctx)) {
+			// 글자와 같은 줄에 쓴 사진: 말풍선·사진을 차례로 쌓음 (2.11.1)
+			const line = el(col, "div", "mimic-memo-line");
+			const stack = el(line, "div", "mimic-memo-stack");
+			const color = !mine ? look.people?.[it.name!] : undefined;
+			for (const p of photoPieces([it.text], ctx)!) {
+				if (p.kind === "photos") {
+					photoGroup(stack, p.links, ctx);
+					continue;
+				}
+				const b = textBlock(stack, "mimic-memo-bubble", p.lines);
+				if (color) {
+					b.style.setProperty("--mm-c", color);
+					b.style.setProperty("--mm-t", textOn(color));
+				}
+			}
+			if (it.time) el(line, "span", "mimic-memo-time", it.time);
 		} else {
 			const line = el(col, "div", "mimic-memo-line");
 			const b = textBlock(line, "mimic-memo-bubble", [it.text]);

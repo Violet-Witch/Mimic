@@ -138,8 +138,10 @@ export function parseBoard(src: string): BoardPost {
 	let inComments = false;
 	let lastItem: { counts: Count[] } = post;
 	let lastTop: BoardComment | null = null;
-	// 사진만 있는 댓글 바로 아래(빈 줄 없이) 이어진 사진 줄은 같은 댓글의 한 묶음
-	let photoTail: BoardComment | null = null;
+	// 사진 줄은 바로 위 댓글(빈 줄 없이)에 붙고, 사진으로 끝난 댓글 바로 아래 글 줄도 같은 댓글로 이어짐 (2.11.1).
+	// 그래서 한 댓글 안에 글자 → 사진 → 글자 차례로 쓸 수 있음. 빈 줄을 두면 다른 댓글
+	let tail: BoardComment | null = null;
+	const endsWithPhoto = (line: string) => lineParts(line)?.slice(-1)[0]?.kind === "photos";
 	for (; i < lines.length; i++) {
 		const line = lines[i];
 		const tr = line.trim();
@@ -157,31 +159,32 @@ export function parseBoard(src: string): BoardPost {
 			continue;
 		}
 		if (!tr) {
-			photoTail = null;
+			tail = null;
 			continue;
 		}
 		const c = parseCounts(tr);
 		if (c) {
 			lastItem.counts = c;
-			photoTail = null;
+			tail = null;
 			continue;
 		}
-		if (photoTail && photoLinks(tr)) {
-			photoTail.text += "\n" + tr;
+		const reply = /^ㄴ/.test(tr);
+		// ㄴ 답글과 글쓴이 댓글은 늘 새로 시작
+		const fresh = reply || WRITER.test(tr);
+		if (tail && !fresh && (photoLinks(tr) || lineParts(tr)?.[0]?.kind === "photos" || endsWithPhoto(tail.text.split("\n").slice(-1)[0]))) {
+			tail.text += "\n" + tr;
 			continue;
 		}
-		if (/^ㄴ/.test(tr)) {
+		if (reply) {
 			const r = boardComment(tr.replace(/^ㄴ\s?/, ""));
 			if (lastTop) lastTop.replies.push(r);
 			else post.comments.push((lastTop = r));
-			lastItem = r;
-			photoTail = photoLinks(r.text) ? r : null;
+			lastItem = tail = r;
 			continue;
 		}
 		lastTop = boardComment(tr);
 		post.comments.push(lastTop);
-		lastItem = lastTop;
-		photoTail = photoLinks(lastTop.text) ? lastTop : null;
+		lastItem = tail = lastTop;
 	}
 	// 본문 앞뒤 빈 줄 정리
 	while (post.body.length && !post.body[0].trim()) post.body.shift();
@@ -377,17 +380,92 @@ export function photoLinks(line: string): string[] | null {
 
 export type Piece = { kind: "text"; lines: string[] } | { kind: "photos"; links: string[] };
 
-/** 줄들을 글 덩어리와 사진 덩어리로 나눔. 사진 줄이 이어지면 한 덩어리 */
+/** 사진 링크 하나를 i 자리에서 읽음. 사진이면 [링크, 끝 자리], 아니면 null */
+function photoAt(t: string, i: number): [string, number] | null {
+	EMBED.lastIndex = i;
+	const e = EMBED.exec(t);
+	if (e) {
+		const link = e[1].trim();
+		return PHOTO_EXT.test(link) ? [link, EMBED.lastIndex] : null;
+	}
+	MD_IMAGE.lastIndex = i;
+	const m = MD_IMAGE.exec(t);
+	if (!m) return null;
+	let link = m[1].replace(/^<|>$/g, "").trim();
+	if (!/^https?:\/\//i.test(link)) {
+		try {
+			link = decodeURI(link);
+		} catch {
+			// 잘못된 %는 적은 그대로
+		}
+		if (!PHOTO_EXT.test(link.split(/[?#]/)[0])) return null;
+	}
+	return [link, MD_IMAGE.lastIndex];
+}
+
+/**
+ * 글자와 사진 링크가 섞인 줄을 차례대로 나눔 (2.11.1). 사진 사이 빈칸은 버림.
+ * `코드` 안의 링크는 글자로 둠. 사진이 없으면 null
+ */
+export function lineParts(line: string): ({ kind: "text"; text: string } | { kind: "photos"; links: string[] })[] | null {
+	const out: ({ kind: "text"; text: string } | { kind: "photos"; links: string[] })[] = [];
+	let text = "";
+	let found = false;
+	const flush = () => {
+		if (text.trim()) out.push({ kind: "text", text: text.trim() });
+		text = "";
+	};
+	for (let i = 0; i < line.length; ) {
+		if (line[i] === "`") {
+			const run = /^`+/.exec(line.slice(i))![0];
+			const end = line.indexOf(run, i + run.length);
+			const to = end < 0 ? line.length : end + run.length;
+			text += line.slice(i, to);
+			i = to;
+			continue;
+		}
+		if (line[i] === "!") {
+			const p = photoAt(line, i);
+			if (p) {
+				found = true;
+				flush();
+				const last = out[out.length - 1];
+				if (last?.kind === "photos") last.links.push(p[0]);
+				else out.push({ kind: "photos", links: [p[0]] });
+				i = p[1];
+				continue;
+			}
+		}
+		// 사진 사이 빈칸은 글자로 치지 않음
+		text += line[i];
+		i++;
+	}
+	flush();
+	return found ? out : null;
+}
+
+/**
+ * 줄들을 글 덩어리와 사진 덩어리로 나눔. 사진 줄이 이어지면 한 덩어리.
+ * 글자와 같은 줄에 쓴 사진도 그 자리에서 나눠서 글자 → 사진 → 글자 차례로 (2.11.1)
+ */
 export function splitPhotos(lines: string[]): Piece[] {
 	const out: Piece[] = [];
 	for (const line of lines) {
-		const links = photoLinks(line);
-		const last = out[out.length - 1];
-		if (links) {
-			if (last?.kind === "photos") last.links.push(...links);
-			else out.push({ kind: "photos", links: [...links] });
-		} else if (last?.kind === "text") last.lines.push(line);
-		else out.push({ kind: "text", lines: [line] });
+		const parts = lineParts(line);
+		if (!parts) {
+			const last = out[out.length - 1];
+			if (last?.kind === "text") last.lines.push(line);
+			else out.push({ kind: "text", lines: [line] });
+			continue;
+		}
+		parts.forEach((p, k) => {
+			const last = out[out.length - 1];
+			if (p.kind === "photos") {
+				if (last?.kind === "photos") last.links.push(...p.links);
+				else out.push({ kind: "photos", links: [...p.links] });
+			} else if (last?.kind === "text" && k === 0) last.lines.push(p.text);
+			else out.push({ kind: "text", lines: [p.text] });
+		});
 	}
 	return out;
 }
