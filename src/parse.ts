@@ -138,10 +138,7 @@ export function parseBoard(src: string): BoardPost {
 	let inComments = false;
 	let lastItem: { counts: Count[] } = post;
 	let lastTop: BoardComment | null = null;
-	// 사진 줄은 바로 위 댓글(빈 줄 없이)에 붙고, 사진으로 끝난 댓글 바로 아래 글 줄도 같은 댓글로 이어짐 (2.11.1).
-	// 그래서 한 댓글 안에 글자 → 사진 → 글자 차례로 쓸 수 있음. 빈 줄을 두면 다른 댓글
-	let tail: BoardComment | null = null;
-	const endsWithPhoto = (line: string) => lineParts(line)?.slice(-1)[0]?.kind === "photos";
+	// 댓글은 한 줄에 하나 (2.12.1). 사진은 그 줄 안에 글자와 같이 쓰고, 한 줄 안의 사진은 한 묶음
 	for (; i < lines.length; i++) {
 		const line = lines[i];
 		const tr = line.trim();
@@ -158,33 +155,22 @@ export function parseBoard(src: string): BoardPost {
 			post.body.push(line);
 			continue;
 		}
-		if (!tr) {
-			tail = null;
-			continue;
-		}
+		if (!tr) continue;
 		const c = parseCounts(tr);
 		if (c) {
 			lastItem.counts = c;
-			tail = null;
 			continue;
 		}
-		const reply = /^ㄴ/.test(tr);
-		// ㄴ 답글과 글쓴이 댓글은 늘 새로 시작
-		const fresh = reply || WRITER.test(tr);
-		if (tail && !fresh && (photoLinks(tr) || lineParts(tr)?.[0]?.kind === "photos" || endsWithPhoto(tail.text.split("\n").slice(-1)[0]))) {
-			tail.text += "\n" + tr;
-			continue;
-		}
-		if (reply) {
+		if (/^ㄴ/.test(tr)) {
 			const r = boardComment(tr.replace(/^ㄴ\s?/, ""));
 			if (lastTop) lastTop.replies.push(r);
 			else post.comments.push((lastTop = r));
-			lastItem = tail = r;
+			lastItem = r;
 			continue;
 		}
 		lastTop = boardComment(tr);
 		post.comments.push(lastTop);
-		lastItem = tail = lastTop;
+		lastItem = lastTop;
 	}
 	// 본문 앞뒤 빈 줄 정리
 	while (post.body.length && !post.body[0].trim()) post.body.shift();
