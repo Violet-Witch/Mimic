@@ -138,6 +138,8 @@ export function parseBoard(src: string): BoardPost {
 	let inComments = false;
 	let lastItem: { counts: Count[] } = post;
 	let lastTop: BoardComment | null = null;
+	// 사진만 있는 댓글 바로 아래(빈 줄 없이) 이어진 사진 줄은 같은 댓글의 한 묶음
+	let photoTail: BoardComment | null = null;
 	for (; i < lines.length; i++) {
 		const line = lines[i];
 		const tr = line.trim();
@@ -154,10 +156,18 @@ export function parseBoard(src: string): BoardPost {
 			post.body.push(line);
 			continue;
 		}
-		if (!tr) continue;
+		if (!tr) {
+			photoTail = null;
+			continue;
+		}
 		const c = parseCounts(tr);
 		if (c) {
 			lastItem.counts = c;
+			photoTail = null;
+			continue;
+		}
+		if (photoTail && photoLinks(tr)) {
+			photoTail.text += "\n" + tr;
 			continue;
 		}
 		if (/^ㄴ/.test(tr)) {
@@ -165,11 +175,13 @@ export function parseBoard(src: string): BoardPost {
 			if (lastTop) lastTop.replies.push(r);
 			else post.comments.push((lastTop = r));
 			lastItem = r;
+			photoTail = photoLinks(r.text) ? r : null;
 			continue;
 		}
 		lastTop = boardComment(tr);
 		post.comments.push(lastTop);
 		lastItem = lastTop;
+		photoTail = photoLinks(lastTop.text) ? lastTop : null;
 	}
 	// 본문 앞뒤 빈 줄 정리
 	while (post.body.length && !post.body[0].trim()) post.body.shift();

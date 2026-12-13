@@ -197,7 +197,7 @@ function etaComment(parent: HTMLElement, c: BoardComment, label: string, reply: 
 	const head = el(inner, "div", "mimic-eta-comment-head");
 	avatar(head, "mimic-eta-avatar is-small", ctx.avatar(label));
 	el(head, "span", `mimic-eta-name${c.writer ? " is-writer" : ""}`, label);
-	richText(inner, "mimic-eta-comment-text", [c.text], ctx);
+	richText(inner, "mimic-eta-comment-text", c.text.split("\n"), ctx);
 	countRow(inner, "mimic-eta-counts is-small", c.counts, { like: THUMB_UP });
 }
 
@@ -229,7 +229,7 @@ function dcComment(parent: HTMLElement, c: BoardComment, reply: boolean, ctx: Re
 	el(head, "span", "mimic-dc-nick", "ㅇㅇ");
 	el(head, "span", "mimic-dc-ip", `(${fakeIp(c.text)})`);
 	if (c.writer) el(head, "span", "mimic-dc-writer", "글쓴이");
-	richText(box, "mimic-dc-comment-text", [c.text], ctx);
+	richText(box, "mimic-dc-comment-text", c.text.split("\n"), ctx);
 	countRow(box, "mimic-dc-counts is-small", c.counts);
 }
 

@@ -44,6 +44,15 @@ function put(pl: any, skin: string, list: any[]) {
 		]), p);
 		const k = parseKakao("민지: ![[a.png]] (오후 3:12)\n![[b.png]] (오후 3:12)") as any[];
 		check("카톡: 사진 줄도 한 말풍선 안 줄", k.length === 1 && JSON.stringify(k[0].lines) === '["![[a.png]]","![[b.png]]"]', k);
+		const sp = splitPhotos(["![[a.png]]", "![[b.png]]", "", "![[c.png]]"]).filter((x) => x.kind === "photos");
+		check("빈 줄로 나누면 다른 묶음", sp.length === 2 && JSON.stringify(sp.map((x: any) => x.links)) === '[["a.png","b.png"],["c.png"]]', sp);
+		const b = parseBoard("본문\n---\n![[a.png]]\n![[b.png]]\n\n![[c.png]]\n귀엽다\n![[d.png]]\n글쓴이: ![[e.png]]\n![[f.png]]\nㄴ ![[g.png]]\n![[h.png]]");
+		const ct = b.comments.map((c) => c.text);
+		check("댓글: 이어진 사진 줄은 한 댓글", ct[0] === "![[a.png]]\n![[b.png]]", ct);
+		check("댓글: 빈 줄 뒤 사진은 새 댓글", ct[1] === "![[c.png]]", ct);
+		check("댓글: 글 댓글 아래 사진은 따로", ct[2] === "귀엽다" && ct[3] === "![[d.png]]", ct);
+		check("댓글: 글쓴이 사진도 이어 묶음", b.comments[4]?.writer && ct[4] === "![[e.png]]\n![[f.png]]", ct);
+		check("답글: 이어진 사진 줄은 한 답글", b.comments[4]?.replies[0]?.text === "![[g.png]]\n![[h.png]]" && b.comments.length === 5, b.comments[4]);
 	}
 
 	console.log("카톡");
