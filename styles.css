@@ -576,3 +576,21 @@
 .mimic-kakao-stack > :not(:first-child)::before { display: none; }
 .mimic-kakao-stack > .mimic-photos { width: 240px; max-width: 100%; }
 .mimic-memo-line > .mimic-photos { width: 220px; max-width: 100%; }
+
+/* 사진 넣기 창 (2.11.0) */
+.mimic-pick-modal { width: min(720px, 96vw); }
+.mimic-pick-bar { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+.mimic-pick-search { flex: 1 1 160px; min-width: 0; }
+.mimic-pick-folder { flex: 0 1 220px; min-width: 0; max-width: 100%; }
+.mimic-pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; max-height: 55vh; overflow-y: auto; }
+.mimic-pick-tile { position: relative; aspect-ratio: 1; border-radius: 6px; overflow: hidden; cursor: pointer; background: var(--background-secondary); outline: 2px solid transparent; outline-offset: -2px; }
+.mimic-pick-tile img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.mimic-pick-tile.is-picked { outline-color: var(--interactive-accent); }
+.mimic-pick-tile.is-picked img { opacity: 0.75; }
+.mimic-pick-num { position: absolute; top: 4px; right: 4px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; display: none; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; background: var(--interactive-accent); color: var(--text-on-accent); }
+.mimic-pick-tile.is-picked .mimic-pick-num { display: flex; }
+.mimic-pick-empty { grid-column: 1 / -1; color: var(--text-muted); padding: 8px 4px; }
+.mimic-pick-more { text-align: center; margin-top: 8px; }
+.mimic-pick-more:empty { display: none; }
+.mimic-pick-foot { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.mimic-pick-count { flex: 1; color: var(--text-muted); font-size: var(--font-ui-small); }

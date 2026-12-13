@@ -162,6 +162,39 @@ export function toggleScope(list: string[], path: string, on: boolean): string[]
 	return on ? [...rest, path] : rest;
 }
 
+/** 사진 고르기 창에 쓰는 파일 모양 (TFile의 일부) */
+export interface PickPhoto { path: string; name: string; stat?: { ctime?: number; mtime?: number } }
+
+const hiddenPath = (p: string) => p.split("/").some((x) => x.startsWith("."));
+const photoTime = (f: PickPhoto) => Math.max(f.stat?.ctime ?? 0, f.stat?.mtime ?? 0);
+
+/** 사진 고르기 창에 띄울 사진: 볼트의 그림 파일을 폴더(안쪽까지)·이름으로 좁혀 최근 것부터 (2.11.0) */
+export function photoChoices<T extends PickPhoto>(files: T[], folder: string, query: string): T[] {
+	const q = query.trim().toLowerCase();
+	const dir = folder.replace(/^\/+|\/+$/g, "");
+	return files
+		.filter((f) => IMAGE_EXT.test(f.name) && !hiddenPath(f.path))
+		.filter((f) => !dir || f.path.startsWith(dir + "/"))
+		.filter((f) => !q || f.name.toLowerCase().includes(q))
+		.sort((a, b) => photoTime(b) - photoTime(a) || a.path.localeCompare(b.path, "ko", { numeric: true }));
+}
+
+/** 그림이 든 폴더 목록 (그 위쪽 폴더도 넣어서 위쪽 폴더로 좁히면 안쪽까지 나옴) */
+export function photoFolders(files: PickPhoto[]): string[] {
+	const out = new Set<string>();
+	for (const f of files) {
+		if (!IMAGE_EXT.test(f.name) || hiddenPath(f.path)) continue;
+		const parts = f.path.split("/").slice(0, -1);
+		for (let i = 1; i <= parts.length; i++) out.add(parts.slice(0, i).join("/"));
+	}
+	return [...out].sort((a, b) => a.localeCompare(b, "ko", { numeric: true }));
+}
+
+/** 고른 순서 목록에서 한 장 켜고 끄기: 없으면 끝에 붙이고, 있으면 빼서 뒤 번호가 당겨짐 */
+export function togglePick(list: string[], path: string): string[] {
+	return list.includes(path) ? list.filter((x) => x !== path) : [...list, path];
+}
+
 /** 이름이 바뀐 파일·폴더를 따라간 경로 (폴더면 그 안쪽도). 상관없으면 그대로 (2.11.0) */
 export function movedPath(p: string, oldPath: string, newPath: string): string {
 	const q = p.replace(/\/$/, "");
@@ -281,6 +314,11 @@ export default class Mimic extends Plugin {
 			id: "make-guide",
 			name: "사용법 노트 만들기",
 			callback: () => void this.makeGuide(),
+		});
+		this.addCommand({
+			id: "pick-photos",
+			name: "사진 넣기",
+			editorCallback: (editor: Editor, view: any) => new PhotoPickModal(this.app, editor, view?.file?.path ?? "").open(),
 		});
 		this.addCommand({
 			id: "make-theme-template",
@@ -2589,3 +2627,114 @@ class ImportModal extends Modal {
 }
 
 Mimic.SettingTabForTest = MimicSettingTab;
+
+/**
+ * 사진 넣기 (2.11.0): 볼트 사진을 작은 그림으로 최근 것부터 보여 주고, 누른 순서대로 번호를 붙여
+ * 넣기를 누르면 커서 자리에 그 순서대로 사진 줄을 넣음 (이어진 사진 줄이라 한 묶음이 됨)
+ */
+export class PhotoPickModal extends Modal {
+	static PAGE = 60;
+	picks: string[] = [];
+	private folder = "";
+	private query = "";
+	private shown = PhotoPickModal.PAGE;
+	private gridEl!: HTMLElement;
+	private moreEl!: HTMLElement;
+	private countEl!: HTMLElement;
+	private insertBtn!: HTMLButtonElement;
+	private tiles = new Map<string, HTMLElement>();
+
+	constructor(app: App, private editor: Editor, private sourcePath: string) {
+		super(app);
+	}
+
+	onOpen() {
+		this.titleEl.setText("사진 넣기");
+		this.modalEl.addClass("mimic-pick-modal");
+		const bar = this.contentEl.createDiv({ cls: "mimic-pick-bar" });
+		const search = bar.createEl("input", { type: "search", cls: "mimic-pick-search", attr: { placeholder: "파일 이름 찾기" } }) as HTMLInputElement;
+		search.addEventListener("input", () => {
+			this.query = search.value;
+			this.shown = PhotoPickModal.PAGE;
+			this.render();
+		});
+		const select = bar.createEl("select", { cls: "dropdown mimic-pick-folder" }) as HTMLSelectElement;
+		select.createEl("option", { text: "모든 폴더", attr: { value: "" } });
+		for (const d of photoFolders(this.app.vault.getFiles())) select.createEl("option", { text: d, attr: { value: d } });
+		select.addEventListener("change", () => {
+			this.folder = select.value;
+			this.shown = PhotoPickModal.PAGE;
+			this.render();
+		});
+		this.gridEl = this.contentEl.createDiv({ cls: "mimic-pick-grid" });
+		this.moreEl = this.contentEl.createDiv({ cls: "mimic-pick-more" });
+		const foot = this.contentEl.createDiv({ cls: "mimic-pick-foot" });
+		this.countEl = foot.createSpan({ cls: "mimic-pick-count" });
+		const clear = foot.createEl("button", { text: "비우기" });
+		clear.onclick = () => {
+			this.picks = [];
+			this.marks();
+		};
+		this.insertBtn = foot.createEl("button", { cls: "mod-cta", text: "넣기" }) as HTMLButtonElement;
+		this.insertBtn.onclick = () => this.insert();
+		this.render();
+	}
+
+	private render() {
+		this.gridEl.empty();
+		this.moreEl.empty();
+		this.tiles.clear();
+		const list = photoChoices(this.app.vault.getFiles(), this.folder, this.query);
+		if (!list.length) this.gridEl.createDiv({ cls: "mimic-pick-empty", text: this.query || this.folder ? "찾는 사진이 없습니다." : "볼트에 사진이 없습니다." });
+		for (const f of list.slice(0, this.shown)) {
+			const tile = this.gridEl.createDiv({ cls: "mimic-pick-tile", attr: { title: f.path } });
+			const img = tile.createEl("img", { attr: { loading: "lazy", alt: f.name } }) as HTMLImageElement;
+			img.src = this.app.vault.getResourcePath(f);
+			tile.createSpan({ cls: "mimic-pick-num" });
+			tile.onclick = () => {
+				this.picks = togglePick(this.picks, f.path);
+				this.marks();
+			};
+			this.tiles.set(f.path, tile);
+		}
+		if (list.length > this.shown) {
+			const more = this.moreEl.createEl("button", { text: `더 보기 (${list.length - this.shown}장 더 있습니다)` });
+			more.onclick = () => {
+				this.shown += PhotoPickModal.PAGE;
+				this.render();
+			};
+		}
+		this.marks();
+	}
+
+	/** 고른 사진에 번호. 그림은 다시 그리지 않음 */
+	private marks() {
+		for (const [path, tile] of this.tiles) {
+			const n = this.picks.indexOf(path) + 1;
+			tile.toggleClass("is-picked", n > 0);
+			(tile.querySelector(".mimic-pick-num") as HTMLElement | null)?.setText(n ? String(n) : "");
+		}
+		this.countEl?.setText(this.picks.length ? `${this.picks.length}장 골랐습니다` : "넣을 사진을 누릅니다");
+		if (this.insertBtn) this.insertBtn.disabled = !this.picks.length;
+	}
+
+	/** 고른 순서대로 사진 줄. 링크 모양은 옵시디언 설정(위키 링크·마크다운 링크, 경로 모양)을 따름 */
+	lines(): string[] {
+		const fm: any = (this.app as any).fileManager;
+		return this.picks.map((p) => {
+			const f = this.app.vault.getAbstractFileByPath(p);
+			const link = f instanceof TFile && fm?.generateMarkdownLink ? fm.generateMarkdownLink(f, this.sourcePath) : `[[${p}]]`;
+			return link.startsWith("!") ? link : "!" + link;
+		});
+	}
+
+	insert() {
+		if (!this.picks.length) return;
+		insertText(this.editor, this.lines().join("\n"));
+		this.close();
+	}
+
+	onClose() {
+		this.contentEl.empty();
+	}
+}

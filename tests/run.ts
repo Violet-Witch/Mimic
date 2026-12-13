@@ -2,7 +2,7 @@
 // 실행: npm test
 import { MarkdownView, Platform, drawn, fakeApp, fakeEditor, icons, notices, opened } from "obsidian";
 import { themeTemplate } from "../src/theme-template";
-import Mimic, { DEFAULT_COLORS, THANKS, defaultColor, explorerHideCss, isMimicData, scopeSummary, toggleScope, movedPath, gonePath } from "../src/main";
+import Mimic, { PhotoPickModal, photoChoices, photoFolders, togglePick, DEFAULT_COLORS, THANKS, defaultColor, explorerHideCss, isMimicData, scopeSummary, toggleScope, movedPath, gonePath } from "../src/main";
 import { SKINS, TEMPLATES, bodyStart, fillTemplate, findBlockLine, formatDate, formatTime, parseBoard, parseCounts, parseKakao, parseMemo, parseTwitter, parseWho, photoLinks, splitPhotos, templateInsert } from "../src/parse";
 import { MIMIC_GOTHIC, bundleParts, decodeDataUrl, decodeFontUrl, fontDataUrl, fontKind, snippetFonts, fileFamily, fontCss, mergePeople, readBundle, readThemeFile, safeName, scopeCss, themeLabel } from "../src/themes";
 
@@ -228,7 +228,7 @@ function put(pl: any, skin: string, list: any[]) {
 		await pl.onload();
 		const s = pl.settings;
 		check("코드블록 네 개", Object.keys(pl.processors).sort().join() === "mimic-dc,mimic-eta,mimic-kakao,mimic-twitter", Object.keys(pl.processors));
-		check("틀 넣기 명령 다섯 개 + 사용법 노트 + 테마 틀", pl.commands.map((c: any) => c.name).join() === "카톡 틀 넣기,에타 틀 넣기,디씨 틀 넣기,트위터 틀 넣기,사과의 메모장 틀 넣기,사용법 노트 만들기,테마 파일 틀 만들기", pl.commands.map((c: any) => c.name));
+		check("틀 넣기 명령 다섯 개 + 사용법 노트 + 사진 넣기 + 테마 틀", pl.commands.map((c: any) => c.name).join() === "카톡 틀 넣기,에타 틀 넣기,디씨 틀 넣기,트위터 틀 넣기,사과의 메모장 틀 넣기,사용법 노트 만들기,사진 넣기,테마 파일 틀 만들기", pl.commands.map((c: any) => c.name));
 		put(pl, "kakao", [{ name: "민지", image: "사진/민지.png", color: "" }]);
 		put(pl, "twitter", [{ name: "@yupi", image: "[[yupi.jpg]]", color: "" }]);
 		check("이름으로 사진", pl.avatarUrl("kakao", "민지", "") === "app://vault/사진/민지.png");
@@ -967,6 +967,34 @@ body { --text-normal: red; }
 		check("지우면 메모장으로 볼 곳에서 빠짐", JSON.stringify(s.memoScope) === JSON.stringify(["글", "메모장"]), JSON.stringify(s.memoScope));
 		check("사진 폴더를 지우면 비움", s.imageFolder === "");
 		check("글꼴 파일을 지우면 그 탭은 기본 글꼴, 고른 테마는 사용자 설정", s.skins.kakao.look.font === "" && s.skins.memo.look.font === "" && s.skins.memo.theme === "custom");
+	}
+
+	console.log("사진 넣기");
+	{
+		const f = (path: string, t: number) => ({ path, name: path.replace(/^.*\//, ""), stat: { ctime: t, mtime: t } });
+		const files = [f("사진/여행/바다.jpg", 3), f("사진/고양이.png", 5), f("노트.md", 9), f("짤/웃김.gif", 1), f(".trash/숨김.png", 8), f("사진/여행/산.webp", 7)];
+		const names = (l: any[]) => l.map((x) => x.name).join(",");
+		check("그림만, 최근 것부터, 숨은 폴더는 빼고", names(photoChoices(files, "", "")) === "산.webp,고양이.png,바다.jpg,웃김.gif", names(photoChoices(files, "", "")));
+		check("폴더로 좁히면 안쪽 폴더까지", names(photoChoices(files, "사진", "")) === "산.webp,고양이.png,바다.jpg");
+		check("이름으로 찾기 (대소문자 상관없이)", names(photoChoices([...files, f("A/Cat.PNG", 0)], "", "cat")) === "Cat.PNG");
+		check("폴더 목록은 위쪽 폴더도", JSON.stringify(photoFolders(files)) === '["사진","사진/여행","짤"]', photoFolders(files));
+		let picks: string[] = [];
+		for (const p of ["a", "b", "c"]) picks = togglePick(picks, p);
+		picks = togglePick(picks, "b");
+		check("다시 누르면 빠지고 뒤 번호가 당겨짐", JSON.stringify(picks) === '["a","c"]');
+		check("빠졌던 사진을 다시 누르면 맨 뒤", JSON.stringify(togglePick(picks, "b")) === '["a","c","b"]');
+		const app: any = fakeApp(["사진/고양이.png", "사진/여행/바다.jpg"]);
+		const ed = fakeEditor("앞");
+		const m = new PhotoPickModal(app, ed, "노트.md");
+		m.picks = ["사진/여행/바다.jpg", "사진/고양이.png"];
+		check("링크 설정을 못 읽으면 경로 그대로 사진 줄", JSON.stringify(m.lines()) === '["![[사진/여행/바다.jpg]]","![[사진/고양이.png]]"]', m.lines());
+		app.fileManager = { generateMarkdownLink: (file: any) => `[[${file.name}]]` };
+		m.insert();
+		check("넣기: 고른 순서대로 줄마다, 줄 중간이면 줄 바꿔서", ed.text === "앞\n![[바다.jpg]]\n![[고양이.png]]", ed.text);
+		const got = splitPhotos(ed.text.split("\n")).filter((x) => x.kind === "photos");
+		check("넣은 사진 줄은 한 묶음", got.length === 1 && (got[0] as any).links.length === 2, got);
+		app.fileManager = { generateMarkdownLink: (file: any) => `![](${file.name})` };
+		check("이미 느낌표가 붙은 링크는 그대로", m.lines()[0] === "![](바다.jpg)");
 	}
 
 	console.log(failed ? `\n실패 ${failed}개` : "\n전부 통과");
