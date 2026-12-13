@@ -162,6 +162,20 @@ export function toggleScope(list: string[], path: string, on: boolean): string[]
 	return on ? [...rest, path] : rest;
 }
 
+/** 이름이 바뀐 파일·폴더를 따라간 경로 (폴더면 그 안쪽도). 상관없으면 그대로 (2.11.0) */
+export function movedPath(p: string, oldPath: string, newPath: string): string {
+	const q = p.replace(/\/$/, "");
+	if (q === oldPath) return newPath;
+	if (q.startsWith(oldPath + "/")) return newPath + q.slice(oldPath.length);
+	return p;
+}
+
+/** 지운 파일·폴더(와 그 안쪽)를 가리키는 경로인지 (2.11.0) */
+export function gonePath(p: string, deleted: string): boolean {
+	const q = p.replace(/\/$/, "");
+	return q === deleted || q.startsWith(deleted + "/");
+}
+
 /** "폴더 2개, 파일 1개" */
 export function scopeSummary(list: string[]): string {
 	const files = list.filter((x) => /\.md$/i.test(x.trim())).length;
@@ -245,10 +259,14 @@ export default class Mimic extends Plugin {
 		if (vault.on) {
 			const watch = (f: TAbstractFile, old?: string) => {
 				const path = (f as any).path as string;
+				if (old) this.pathRenamed(old, path);
 				if (isPeoplePath(path) || (old && isPeoplePath(old))) void this.peopleFileChanged(f, old);
 				if (isThemePath(path) || (old && isThemePath(old))) void this.themeFileChanged(f, old);
 			};
-			for (const ev of ["create", "modify", "delete"]) this.registerEvent(vault.on(ev, (f: TAbstractFile) => watch(f)));
+			for (const ev of ["create", "modify", "delete"]) this.registerEvent(vault.on(ev, (f: TAbstractFile) => {
+				if (ev === "delete") this.pathDeleted((f as any).path);
+				watch(f);
+			}));
 			this.registerEvent(vault.on("rename", (f: TAbstractFile, old: string) => watch(f, old)));
 		}
 
@@ -607,6 +625,49 @@ export default class Mimic extends Plugin {
 		if (this.settings.hideImageFolder) parts.push(explorerHideCss(IMAGE_FALLBACK_FOLDER));
 		if (this.styleEl) this.styleEl.textContent = parts.join("\n");
 		return bad;
+	}
+
+	/**
+	 * 파일·폴더 이름이 바뀌면 설정에 적힌 경로도 따라감 (2.11.0):
+	 * 메모장으로 볼 곳, 사진 폴더, 탭에서 고른 글꼴 파일. 테마 파일 안의 글꼴 경로는 그대로
+	 */
+	pathRenamed(oldPath: string, newPath: string) {
+		const s = this.settings;
+		let dirty = false;
+		const scope = s.memoScope.map((x) => movedPath(x, oldPath, newPath));
+		if (scope.some((x, i) => x !== s.memoScope[i])) { s.memoScope = scope; dirty = true; }
+		if (s.imageFolder) {
+			const d = movedPath(normalizePath(s.imageFolder), oldPath, newPath);
+			if (d !== normalizePath(s.imageFolder)) { s.imageFolder = d; dirty = true; }
+		}
+		for (const { id } of SKINS) {
+			const l = s.skins[id].look;
+			if (!l.font.startsWith("file:")) continue;
+			const p = movedPath(l.font.slice(5), oldPath, newPath);
+			if ("file:" + p !== l.font) { this.loadedFonts.delete(l.font.slice(5)); l.font = "file:" + p; dirty = true; }
+		}
+		if (dirty) void this.saveSettings().then(() => { void this.loadFonts(); this.settingTab?.refreshIfOpen(); });
+	}
+
+	/**
+	 * 파일·폴더를 지우면 설정에서도 뺌 (2.11.0): 메모장으로 볼 곳에서 빼고, 사진 폴더는 비우고(볼트 전체에서 찾음),
+	 * 그 글꼴을 쓰던 탭은 미믹에서 글꼴을 지울 때처럼 기본 글꼴로
+	 */
+	pathDeleted(path: string) {
+		const s = this.settings;
+		let dirty = false;
+		const scope = s.memoScope.filter((x) => !gonePath(x, path));
+		if (scope.length !== s.memoScope.length) { s.memoScope = scope; dirty = true; }
+		if (s.imageFolder && gonePath(normalizePath(s.imageFolder), path)) { s.imageFolder = ""; dirty = true; }
+		for (const { id } of SKINS) {
+			const k = s.skins[id];
+			if (!k.look.font.startsWith("file:") || !gonePath(k.look.font.slice(5), path)) continue;
+			this.loadedFonts.delete(k.look.font.slice(5));
+			k.look.font = "";
+			if (!isPreset(k.theme)) k.theme = "custom";
+			dirty = true;
+		}
+		if (dirty) void this.saveSettings().then(() => this.settingTab?.refreshIfOpen());
 	}
 
 	/** 이 글꼴 파일을 쓰는 곳: 지금 그 글꼴인 탭 이름, 그 글꼴을 담은 테마 이름 */

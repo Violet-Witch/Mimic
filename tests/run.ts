@@ -2,7 +2,7 @@
 // 실행: npm test
 import { MarkdownView, Platform, drawn, fakeApp, fakeEditor, icons, notices, opened } from "obsidian";
 import { themeTemplate } from "../src/theme-template";
-import Mimic, { DEFAULT_COLORS, THANKS, defaultColor, explorerHideCss, isMimicData, scopeSummary, toggleScope } from "../src/main";
+import Mimic, { DEFAULT_COLORS, THANKS, defaultColor, explorerHideCss, isMimicData, scopeSummary, toggleScope, movedPath, gonePath } from "../src/main";
 import { SKINS, TEMPLATES, bodyStart, fillTemplate, findBlockLine, formatDate, formatTime, parseBoard, parseCounts, parseKakao, parseMemo, parseTwitter, parseWho, photoLinks, splitPhotos, templateInsert } from "../src/parse";
 import { MIMIC_GOTHIC, bundleParts, decodeDataUrl, decodeFontUrl, fontDataUrl, fontKind, snippetFonts, fileFamily, fontCss, mergePeople, readBundle, readThemeFile, safeName, scopeCss, themeLabel } from "../src/themes";
 
@@ -932,6 +932,32 @@ body { --text-normal: red; }
 		await mk.click();
 		check("누르면 폴더 생김", !!empty.app.vault.getAbstractFileByPath("fonts") && notices.some((n) => n.includes("만들었습니다")));
 		drawn.splice(0);
+	}
+
+	console.log("이름 바뀜·지움 따라가기");
+	{
+		check("경로 따라가기: 그 자리, 안쪽, 비슷한 이름은 그대로", movedPath("메모", "메모", "글") === "글" && movedPath("메모/a.md", "메모", "글") === "글/a.md" && movedPath("메모장/a.md", "메모", "글") === "메모장/a.md" && movedPath("메모/", "메모", "글") === "글");
+		check("지운 경로: 그 자리와 안쪽만", gonePath("메모", "메모") && gonePath("메모/a.md", "메모") && !gonePath("메모장", "메모"));
+		const pl: any = new (Mimic as any)(fakeApp([]));
+		await pl.onload();
+		const s = pl.settings;
+		s.memoScope = ["메모", "일기/오늘.md", "메모장"];
+		s.imageFolder = "사진/프로필";
+		s.skins.kakao.look.font = "mimic-fonts/손글씨.ttf".replace(/^/, "file:");
+		s.skins.memo.look.font = "file:mimic-fonts/손글씨.ttf";
+		s.skins.memo.theme = "내것";
+		pl.pathRenamed("메모", "글");
+		pl.pathRenamed("사진", "그림");
+		pl.pathRenamed("mimic-fonts/손글씨.ttf", "mimic-fonts/새 손글씨.ttf");
+		check("이름이 바뀌면 메모장으로 볼 곳이 따라감", JSON.stringify(s.memoScope) === JSON.stringify(["글", "일기/오늘.md", "메모장"]), JSON.stringify(s.memoScope));
+		check("이름이 바뀌면 사진 폴더도", s.imageFolder === "그림/프로필");
+		check("글꼴 파일 이름이 바뀌면 그 글꼴을 쓰던 탭도", s.skins.kakao.look.font === "file:mimic-fonts/새 손글씨.ttf" && s.skins.memo.look.font === "file:mimic-fonts/새 손글씨.ttf");
+		pl.pathDeleted("일기");
+		pl.pathDeleted("그림");
+		pl.pathDeleted("mimic-fonts/새 손글씨.ttf");
+		check("지우면 메모장으로 볼 곳에서 빠짐", JSON.stringify(s.memoScope) === JSON.stringify(["글", "메모장"]), JSON.stringify(s.memoScope));
+		check("사진 폴더를 지우면 비움", s.imageFolder === "");
+		check("글꼴 파일을 지우면 그 탭은 기본 글꼴, 고른 테마는 사용자 설정", s.skins.kakao.look.font === "" && s.skins.memo.look.font === "" && s.skins.memo.theme === "custom");
 	}
 
 	console.log(failed ? `\n실패 ${failed}개` : "\n전부 통과");
