@@ -1561,7 +1561,7 @@ class MimicSettingTab extends PluginSettingTab {
 			}));
 		new Setting(el)
 			.setName("탐색기에서 미믹 사진 폴더 숨기기")
-			.setDesc(`파일 탐색기에서 ${IMAGE_FALLBACK_FOLDER} 폴더를 감춥니다. 사진 폴더를 정하지 않았을 때 가져온 사진이 들어가는 곳입니다. 직접 정한 사진 폴더는 그대로 보입니다.`)
+			.setDesc(`파일 탐색기에서 ${IMAGE_FALLBACK_FOLDER} 폴더를 감춥니다. 사진 폴더를 정하지 않았을 때 프로필 사진 칸에서 가져온 사진이 들어가는 곳입니다. 직접 정한 사진 폴더는 그대로 보입니다.`)
 			.addToggle((t) => t.setValue(pl.settings.hideImageFolder).onChange(async (v) => {
 				pl.settings.hideImageFolder = v;
 				await this.save();
