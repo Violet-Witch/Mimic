@@ -209,7 +209,7 @@ export default class Mimic extends Plugin {
 
 		for (const { id, label } of BLOCK_SKINS) {
 			this.registerMarkdownCodeBlockProcessor(blockName(id), (source, el, ctx) => {
-				const block = renderBlock(id, source, { avatar: (key) => this.avatarUrl(id, key, ctx.sourcePath), who: (w) => this.fillWho(w) }, this.look(id));
+				const block = renderBlock(id, source, { avatar: (key) => this.avatarUrl(id, key, ctx.sourcePath), who: (w) => this.fillWho(w), photo: (link) => this.photoUrl(link, ctx.sourcePath) }, this.look(id));
 				// 쓰기 화면에서 글자를 누르면 그 블록 안으로 커서를 옮김 (바로 고칠 수 있게)
 				block.querySelector(".mimic-raw")?.addEventListener("click", (e) => {
 					e.preventDefault();
@@ -444,7 +444,7 @@ export default class Mimic extends Plugin {
 		let prev: MemoItem | null = null;
 		for (const it of items) if (it.line < info.lineStart) prev = it;
 		el.empty();
-		el.appendChild(renderMemoSection(mine, prev, { avatar: (key) => this.avatarUrl("memo", key, ctx.sourcePath) }, this.look("memo")));
+		el.appendChild(renderMemoSection(mine, prev, { avatar: (key) => this.avatarUrl("memo", key, ctx.sourcePath), photo: (link) => this.photoUrl(link, ctx.sourcePath) }, this.look("memo")));
 	}
 
 	/** 블록이 들어 있는 편집 화면을 찾아 블록 첫 줄(``` 다음 줄)로 커서 */
@@ -492,6 +492,12 @@ export default class Mimic extends Plugin {
 		if (raw.startsWith("data:")) return raw;
 		const file = this.imageFile(raw, sourcePath);
 		return file ? this.app.vault.getResourcePath(file) : null;
+	}
+
+	/** 블록 속 사진 링크 → 그림 주소. 인터넷 주소는 그대로, 볼트 사진은 프로필 사진과 같은 순서로 찾음 */
+	photoUrl(link: string, sourcePath: string): string | null {
+		if (/^https?:\/\//i.test(link)) return link;
+		return this.imageUrl(link, sourcePath);
 	}
 
 	/** 사진 폴더 경로 (안 정했으면 "") */
@@ -898,7 +904,7 @@ export default class Mimic extends Plugin {
 		if (id === "custom") return;
 		if (isPreset(id)) {
 			// 시스템·라이트·다크끼리 옮길 땐 밝기만. 테마 파일이나 사용자 설정에서 오면
-			// 그 테마의 글꼴·말풍선 모양·추가 CSS를 기본으로, 기본 프로필 사진은 내가 고른 것으로 (글자 크기·배경 없음·너비·상대 프로필 보이기는 남김)
+			// 그 테마의 글꼴·말풍선 모양·추가 CSS를 기본으로, 기본 프로필 사진은 내가 고른 것으로 (배율·배경 없음·너비·상대 프로필·이름 보이기는 남김)
 			if (!isPreset(k.theme)) {
 				const { scale, transparent, width, showOthers } = k.look;
 				k.look = { ...defaultLook(skin), avatar: k.ownAvatar, scale, transparent, width, showOthers };

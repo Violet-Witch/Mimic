@@ -51,11 +51,19 @@ const BRACKET = /^\[(.+)\]$/;
 export type KakaoItem =
 	| { kind: "date"; text: string }
 	| { kind: "notice"; text: string }
-	| { kind: "msg"; name: string; mine: boolean; lines: string[]; time: string };
+	| { kind: "msg"; name: string; mine: boolean; lines: string[]; time: string; unread: number };
 
 const TIME_TAIL = /\s*\(((?:오전|오후|AM|PM|am|pm)?\s*\d{1,2}:\d{2})\)\s*$/;
 // "이름: 내용" (쌍점 뒤 띄어쓰기 필수: "ㅋㅋ 3:12" 같은 줄을 이름으로 오해하지 않게)
 const SPEAKER = /^([^:]{1,20}?)\s*:(?:\s(.*)|)$/;
+
+// "나(1): 내용"처럼 이름 바로 뒤 괄호 숫자 = 안 읽음 숫자 (대사 속 괄호와 안 겹치게 쌍점 앞에서만 읽음)
+const UNREAD_NAME = /^(.*?\S)\s*\((\d{1,4})\)$/;
+
+function takeUnread(name: string): { name: string; unread: number } {
+	const m = UNREAD_NAME.exec(name);
+	return m ? { name: m[1], unread: Number(m[2]) } : { name, unread: 0 };
+}
 
 function takeTime(s: string): { text: string; time: string } {
 	const m = TIME_TAIL.exec(s);
@@ -77,9 +85,9 @@ export function parseKakao(src: string): KakaoItem[] {
 		}
 		const sp = SPEAKER.exec(t);
 		if (sp) {
-			const name = sp[1].trim();
+			const { name, unread } = takeUnread(sp[1].trim());
 			const { text, time } = takeTime(sp[2] ?? "");
-			last = { kind: "msg", name, mine: name === "나", lines: [text], time };
+			last = { kind: "msg", name, mine: name === "나", lines: [text], time, unread };
 			out.push(last);
 			continue;
 		}
@@ -298,6 +306,76 @@ export function parseMemo(lines: string[]): MemoItem[] {
 		const name = sp ? sp[1].trim() : null;
 		const { text, time } = takeTime(sp ? sp[2] ?? "" : t);
 		out.push({ kind: "msg", name: name === "나" ? null : name, text, time, line: i });
+	}
+	return out;
+}
+
+// ── 사진 ───────────────────────────────────────────────
+
+/** 사진으로 보는 확장자 */
+export const PHOTO_EXT = /\.(png|jpe?g|gif|webp|svg|bmp|avif)$/i;
+const EMBED = /!\[\[([^\]|#]+)(?:[|#][^\]]*)?\]\]/y;
+const MD_IMAGE = /!\[[^\]]*\]\(\s*(<[^>]+>|[^)\s]+)(?:\s+"[^"]*")?\s*\)/y;
+
+/**
+ * 줄이 사진 링크로만 되어 있으면 그 링크들, 아니면 null.
+ * 셈하는 모양: ![[사진.png]] (|크기 붙어도 됨), ![설명](사진.png), ![](https://…).
+ * 느낌표 없는 [[사진.png]]는 링크라서 사진으로 안 셈
+ */
+export function photoLinks(line: string): string[] | null {
+	const t = line.trim();
+	if (!t.startsWith("!")) return null;
+	const out: string[] = [];
+	let i = 0;
+	while (i < t.length) {
+		if (/\s/.test(t[i])) {
+			i++;
+			continue;
+		}
+		EMBED.lastIndex = i;
+		const e = EMBED.exec(t);
+		if (e) {
+			const link = e[1].trim();
+			if (!PHOTO_EXT.test(link)) return null;
+			out.push(link);
+			i = EMBED.lastIndex;
+			continue;
+		}
+		MD_IMAGE.lastIndex = i;
+		const m = MD_IMAGE.exec(t);
+		if (m) {
+			let link = m[1].replace(/^<|>$/g, "").trim();
+			const web = /^https?:\/\//i.test(link);
+			if (!web) {
+				try {
+					link = decodeURI(link);
+				} catch {
+					// 잘못된 %는 적은 그대로
+				}
+				if (!PHOTO_EXT.test(link.split(/[?#]/)[0])) return null;
+			}
+			out.push(link);
+			i = MD_IMAGE.lastIndex;
+			continue;
+		}
+		return null;
+	}
+	return out.length ? out : null;
+}
+
+export type Piece = { kind: "text"; lines: string[] } | { kind: "photos"; links: string[] };
+
+/** 줄들을 글 덩어리와 사진 덩어리로 나눔. 사진 줄이 이어지면 한 덩어리 */
+export function splitPhotos(lines: string[]): Piece[] {
+	const out: Piece[] = [];
+	for (const line of lines) {
+		const links = photoLinks(line);
+		const last = out[out.length - 1];
+		if (links) {
+			if (last?.kind === "photos") last.links.push(...links);
+			else out.push({ kind: "photos", links: [...links] });
+		} else if (last?.kind === "text") last.lines.push(line);
+		else out.push({ kind: "text", lines: [line] });
 	}
 	return out;
 }

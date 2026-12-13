@@ -79,7 +79,7 @@ const BASE = String.raw`// ─────────────────�
       // 사람마다: [data-name=\"민지\"] .mimic-kakao-bubble { ... }
       // 쓸 수 있는 변수: --mimic-bg --mimic-text --mimic-avatar-bg --mimic-avatar-fg
       // 주요 클래스: .mimic-kakao .mimic-kakao-row(.is-mine/.is-other) .mimic-kakao-bubble
-      //            .mimic-kakao-name .mimic-kakao-time .mimic-kakao-date .mimic-kakao-notice .mimic-kakao-avatar
+      //            .mimic-kakao-name .mimic-kakao-time .mimic-kakao-unread .mimic-kakao-date .mimic-kakao-notice .mimic-kakao-avatar
       // 중괄호가 안 맞거나 @import가 있으면 이 탭 CSS는 통째로 적용하지 않습니다.
       "css": ""
     },

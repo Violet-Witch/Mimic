@@ -1,7 +1,7 @@
 // 미믹: 그릴 거리 → 화면 (옵시디언 없이 보통 DOM만 씀. 테스트를 브라우저에서 그대로 돌리려고)
 import {
 	BlockSkin, BoardComment, BoardPost, Count, CountKind, KakaoItem, MemoItem, Skin, Thread, Tweet, Who,
-	parseBoard, parseKakao, parseTwitter,
+	parseBoard, parseKakao, parseTwitter, photoLinks, splitPhotos,
 } from "./parse";
 
 export interface RenderContext {
@@ -9,6 +9,8 @@ export interface RenderContext {
 	avatar: (key: string) => string | null;
 	/** 트위터: 등록한 사람으로 빈 이름·아이디 채우기 (없으면 그대로) */
 	who?: (w: Who) => Who;
+	/** 사진 링크 → 그림 주소 (못 찾으면 null). 없으면 사진 링크도 글자 그대로 그림 */
+	photo?: (link: string) => string | null;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(parent: HTMLElement | null, tag: K, cls = "", text?: string): HTMLElementTagNameMap[K] {
@@ -76,6 +78,47 @@ function textBlock(parent: HTMLElement, cls: string, lines: string[]): HTMLEleme
 	return el(parent, "div", cls, lines.join("\n"));
 }
 
+/**
+ * 사진 덩어리: 이어진 사진 링크를 그림으로 늘어놓음.
+ * 두 장 이상이면 히드라가 이 상자(.mimic-photos)를 찾아 콜라주·넘겨 보기로 바꿈
+ */
+function photoGroup(parent: HTMLElement, links: string[], ctx: RenderContext): HTMLElement {
+	const box = el(parent, "div", "mimic-photos");
+	box.setAttribute("data-count", String(links.length));
+	for (const link of links) {
+		const url = ctx.photo?.(link) ?? null;
+		if (url) {
+			const img = el(box, "img", "mimic-photo");
+			img.src = url;
+			img.alt = "";
+			img.setAttribute("data-link", link);
+		} else {
+			// 못 찾은 사진은 링크 글자를 흐린 상자에
+			el(box, "div", "mimic-photo is-missing", link);
+		}
+	}
+	return box;
+}
+
+/** 줄을 글·사진 덩어리로 나눔. 사진이 없거나 사진 주소를 못 받으면 null (글자 그대로 그림) */
+function photoPieces(lines: string[], ctx: RenderContext) {
+	if (!ctx.photo) return null;
+	const pieces = splitPhotos(lines).filter((p) => p.kind === "photos" || p.lines.join("").trim());
+	return pieces.some((p) => p.kind === "photos") ? pieces : null;
+}
+
+/** 글 상자. 사진 줄이 있으면 글 조각과 사진 덩어리를 차례로 담음 */
+function richText(parent: HTMLElement, cls: string, lines: string[], ctx: RenderContext): HTMLElement {
+	const pieces = photoPieces(lines, ctx);
+	if (!pieces) return textBlock(parent, cls, lines);
+	const box = el(parent, "div", `${cls} has-photos`);
+	for (const p of pieces) {
+		if (p.kind === "text") el(box, "div", "mimic-text-part", p.lines.join("\n"));
+		else photoGroup(box, p.links, ctx);
+	}
+	return box;
+}
+
 function countRow(parent: HTMLElement, cls: string, counts: Count[], icons: Partial<Record<CountKind, string>> = {}): HTMLElement | null {
 	if (!counts.length) return null;
 	const row = el(parent, "div", `mimic-counts ${cls}`);
@@ -118,8 +161,21 @@ export function renderKakao(items: KakaoItem[], ctx: RenderContext): HTMLElement
 		const col = el(row, "div", "mimic-kakao-col");
 		if (!it.mine && !sameAsPrev) el(col, "div", "mimic-kakao-name", it.name);
 		const line = el(col, "div", "mimic-kakao-line");
-		textBlock(line, "mimic-kakao-bubble", it.lines);
-		if (showTime) el(line, "span", "mimic-kakao-time", it.time);
+		const pieces = photoPieces(it.lines, ctx);
+		if (pieces) {
+			// 사진은 말풍선 없이. 글과 섞이면 말풍선·사진을 위아래로 쌓음
+			const stack = el(line, "div", "mimic-kakao-stack");
+			for (const p of pieces) {
+				if (p.kind === "text") textBlock(stack, "mimic-kakao-bubble", p.lines);
+				else photoGroup(stack, p.links, ctx);
+			}
+		} else textBlock(line, "mimic-kakao-bubble", it.lines);
+		if (it.unread) {
+			// 안 읽음 숫자는 말풍선마다, 시간은 위 규칙대로 그 아래
+			const meta = el(line, "span", "mimic-kakao-meta");
+			el(meta, "span", "mimic-kakao-unread", String(it.unread));
+			if (showTime) el(meta, "span", "mimic-kakao-time", it.time);
+		} else if (showTime) el(line, "span", "mimic-kakao-time", it.time);
 	}
 	return root;
 }
@@ -141,7 +197,7 @@ function etaComment(parent: HTMLElement, c: BoardComment, label: string, reply: 
 	const head = el(inner, "div", "mimic-eta-comment-head");
 	avatar(head, "mimic-eta-avatar is-small", ctx.avatar(label));
 	el(head, "span", `mimic-eta-name${c.writer ? " is-writer" : ""}`, label);
-	textBlock(inner, "mimic-eta-comment-text", [c.text]);
+	richText(inner, "mimic-eta-comment-text", [c.text], ctx);
 	countRow(inner, "mimic-eta-counts is-small", c.counts, { like: THUMB_UP });
 }
 
@@ -152,7 +208,7 @@ export function renderEta(p: BoardPost, ctx: RenderContext): HTMLElement {
 	avatar(head, "mimic-eta-avatar", ctx.avatar("익명"));
 	el(head, "span", "mimic-eta-name", "익명");
 	if (p.title) el(root, "div", "mimic-eta-title", p.title);
-	if (p.body.length) textBlock(root, "mimic-eta-body", p.body);
+	if (p.body.length) richText(root, "mimic-eta-body", p.body, ctx);
 	countRow(root, "mimic-eta-counts", p.counts, { like: THUMB_UP });
 	if (p.comments.length) {
 		const list = el(root, "div", "mimic-eta-comments");
@@ -167,17 +223,17 @@ export function renderEta(p: BoardPost, ctx: RenderContext): HTMLElement {
 	return root;
 }
 
-function dcComment(parent: HTMLElement, c: BoardComment, reply: boolean) {
+function dcComment(parent: HTMLElement, c: BoardComment, reply: boolean, ctx: RenderContext) {
 	const box = el(parent, "div", `mimic-dc-comment${reply ? " is-reply" : ""}`);
 	const head = el(box, "div", "mimic-dc-comment-head");
 	el(head, "span", "mimic-dc-nick", "ㅇㅇ");
 	el(head, "span", "mimic-dc-ip", `(${fakeIp(c.text)})`);
 	if (c.writer) el(head, "span", "mimic-dc-writer", "글쓴이");
-	textBlock(box, "mimic-dc-comment-text", [c.text]);
+	richText(box, "mimic-dc-comment-text", [c.text], ctx);
 	countRow(box, "mimic-dc-counts is-small", c.counts);
 }
 
-export function renderDc(p: BoardPost, _ctx: RenderContext): HTMLElement {
+export function renderDc(p: BoardPost, ctx: RenderContext): HTMLElement {
 	const root = el(null, "div", "mimic mimic-dc");
 	const top = el(root, "div", "mimic-dc-top");
 	el(top, "div", "mimic-dc-title", p.title || " ");
@@ -186,7 +242,7 @@ export function renderDc(p: BoardPost, _ctx: RenderContext): HTMLElement {
 	el(meta, "span", "mimic-dc-ip", `(${fakeIp(p.title + p.body.join(""))})`);
 	const view = p.counts.find((c) => c.kind === "view");
 	if (view) el(meta, "span", "mimic-dc-view", `조회 ${view.value}`);
-	if (p.body.length) textBlock(root, "mimic-dc-body", p.body);
+	if (p.body.length) richText(root, "mimic-dc-body", p.body, ctx);
 	const votes = p.counts.filter((c) => c.kind !== "view");
 	if (votes.length) {
 		const box = el(root, "div", "mimic-dc-votes");
@@ -201,8 +257,8 @@ export function renderDc(p: BoardPost, _ctx: RenderContext): HTMLElement {
 		const list = el(root, "div", "mimic-dc-comments");
 		el(list, "div", "mimic-dc-comments-head", `전체 댓글 ${total}개`);
 		for (const c of p.comments) {
-			dcComment(list, c, false);
-			for (const r of c.replies) dcComment(list, r, true);
+			dcComment(list, c, false, ctx);
+			for (const r of c.replies) dcComment(list, r, true, ctx);
 		}
 	}
 	return root;
@@ -228,7 +284,7 @@ function tweet(parent: HTMLElement, tw: Tweet, main: boolean, ctx: RenderContext
 	avatar(box, "mimic-tw-avatar", whoAvatar(who, ctx));
 	const col = el(box, "div", "mimic-tw-col");
 	whoLine(col, who);
-	if (tw.body.length) textBlock(col, "mimic-tw-body", tw.body);
+	if (tw.body.length) richText(col, "mimic-tw-body", tw.body, ctx);
 	if (tw.quote) {
 		const q = el(col, "div", "mimic-tw-quote");
 		if (tw.quote.who) {
@@ -238,7 +294,7 @@ function tweet(parent: HTMLElement, tw: Tweet, main: boolean, ctx: RenderContext
 			avatar(qh, "mimic-tw-avatar is-tiny", whoAvatar(qw, ctx));
 			whoLine(qh, qw);
 		}
-		if (tw.quote.body.length) textBlock(q, "mimic-tw-quote-body", tw.quote.body);
+		if (tw.quote.body.length) richText(q, "mimic-tw-quote-body", tw.quote.body, ctx);
 	}
 	countRow(col, "mimic-tw-counts", tw.counts);
 }
@@ -260,7 +316,8 @@ export function renderMemo(items: MemoItem[], prev: MemoItem | null, ctx: Render
 	const root = el(null, "div", "mimic mimic-memo");
 	const who = (it: MemoItem | null) => (it && it.kind !== "date" ? it.name ?? "\u0000나" : null);
 	let before = prev;
-	for (const it of items) {
+	for (let i = 0; i < items.length; i++) {
+		const it = items[i];
 		if (it.kind === "date") {
 			el(el(root, "div", "mimic-memo-date"), "span", "", it.text);
 			before = it;
@@ -278,8 +335,23 @@ export function renderMemo(items: MemoItem[], prev: MemoItem | null, ctx: Render
 		if (!mine && look.showOthers && first) el(col, "div", "mimic-memo-name", it.name!);
 		if (it.kind === "memo") {
 			const box = el(col, "div", "mimic-memo-note");
-			textBlock(box, "mimic-memo-note-text", it.lines);
+			richText(box, "mimic-memo-note-text", it.lines, ctx);
 			el(col, "div", "mimic-memo-shared", "글이 공유되었습니다");
+		} else if (ctx.photo && photoLinks(it.text)) {
+			// 같은 사람이 바로 다음 줄들에 이어 쓴 사진은 한 덩어리
+			const links = [...photoLinks(it.text)!];
+			let last = it;
+			while (i + 1 < items.length) {
+				const nx = items[i + 1];
+				const more = nx.kind === "msg" && nx.name === it.name && nx.line === last.line + 1 ? photoLinks(nx.text) : null;
+				if (!more || nx.kind !== "msg") break;
+				links.push(...more);
+				last = nx;
+				i++;
+			}
+			const line = el(col, "div", "mimic-memo-line");
+			photoGroup(line, links, ctx);
+			if (last.time) el(line, "span", "mimic-memo-time", last.time);
 		} else {
 			const line = el(col, "div", "mimic-memo-line");
 			const b = textBlock(line, "mimic-memo-bubble", [it.text]);

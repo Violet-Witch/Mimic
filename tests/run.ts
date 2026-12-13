@@ -3,7 +3,7 @@
 import { MarkdownView, Platform, drawn, fakeApp, fakeEditor, icons, notices, opened } from "obsidian";
 import { themeTemplate } from "../src/theme-template";
 import Mimic, { DEFAULT_COLORS, THANKS, defaultColor, explorerHideCss, isMimicData, scopeSummary, toggleScope } from "../src/main";
-import { SKINS, TEMPLATES, bodyStart, fillTemplate, findBlockLine, formatDate, formatTime, parseBoard, parseCounts, parseKakao, parseMemo, parseTwitter, parseWho, templateInsert } from "../src/parse";
+import { SKINS, TEMPLATES, bodyStart, fillTemplate, findBlockLine, formatDate, formatTime, parseBoard, parseCounts, parseKakao, parseMemo, parseTwitter, parseWho, photoLinks, splitPhotos, templateInsert } from "../src/parse";
 import { MIMIC_GOTHIC, bundleParts, decodeDataUrl, decodeFontUrl, fontDataUrl, fontKind, snippetFonts, fileFamily, fontCss, mergePeople, readBundle, readThemeFile, safeName, scopeCss, themeLabel } from "../src/themes";
 
 let failed = 0;
@@ -27,6 +27,25 @@ function put(pl: any, skin: string, list: any[]) {
 	check("+ 없으면 숫자 줄 아님", parseCounts("좋아요 3") === null);
 	check("모르는 낱말은 글자 그대로", parseCounts("+ 짤저장 99")?.[0]?.kind === "text");
 
+	console.log("사진 줄");
+	{
+		check("옵시디언 임베드", JSON.stringify(photoLinks("![[사진 1.png]]")) === '["사진 1.png"]', photoLinks("![[사진 1.png]]"));
+		check("크기 붙은 임베드", JSON.stringify(photoLinks("![[a.jpg|300]]")) === '["a.jpg"]');
+		check("마크다운 그림", JSON.stringify(photoLinks("![설명](폴더/b.webp)")) === '["폴더/b.webp"]');
+		check("마크다운 그림 %20", JSON.stringify(photoLinks("![](my%20pic.png)")) === '["my pic.png"]');
+		check("인터넷 주소는 확장자 없어도", JSON.stringify(photoLinks("![](https://x.y/img?id=1)")) === '["https://x.y/img?id=1"]');
+		check("한 줄에 여러 장", JSON.stringify(photoLinks("![[a.png]] ![[b.png]]")) === '["a.png","b.png"]');
+		check("느낌표 없는 링크는 아님", photoLinks("[[a.png]]") === null);
+		check("글자가 섞이면 아님", photoLinks("![[a.png]] 귀엽다") === null);
+		check("노트 임베드는 아님", photoLinks("![[다른 노트]]") === null);
+		const p = splitPhotos(["안녕", "![[a.png]]", "![[b.png]]", "끝"]);
+		check("이어진 사진은 한 덩어리", JSON.stringify(p) === JSON.stringify([
+			{ kind: "text", lines: ["안녕"] }, { kind: "photos", links: ["a.png", "b.png"] }, { kind: "text", lines: ["끝"] },
+		]), p);
+		const k = parseKakao("민지: ![[a.png]] (오후 3:12)\n![[b.png]] (오후 3:12)") as any[];
+		check("카톡: 사진 줄도 한 말풍선 안 줄", k.length === 1 && JSON.stringify(k[0].lines) === '["![[a.png]]","![[b.png]]"]', k);
+	}
+
 	console.log("카톡");
 	{
 		const k = parseKakao("[2024년 1월 3일 수요일]\n민지: 안녕 (오후 3:12)\n민지: 뭐해\n두 번째 줄 (오후 3:13)\n나: 왜 (오후 3:14)\n민지님이 나갔습니다.\nㅋㅋ 3:12\n주소: https://a.b");
@@ -41,6 +60,14 @@ function put(pl: any, skin: string, list: any[]) {
 		check("쌍점 뒤 띄우면 이름 (주소: ...)", (k[4] as any).name === "주소");
 		check("첫 줄이 이름 없으면 가운데 알림", parseKakao("민지님이 들어왔습니다.\n민지: 하이")[0].kind === "notice");
 		check("내용 속 괄호는 그대로", (parseKakao("민지: 이거 (진짜) 맛있음")[0] as any).lines[0] === "이거 (진짜) 맛있음");
+		const u = parseKakao("민지: 몇 시에 와?\n나(1): 6시쯤\n늦으면 연락할게 (1)\n지수(3): 다들 어디야 (오후 3:12)\n나: 1번 (1)\n(2): 이름 없음") as any[];
+		check("안 읽음: 이름 뒤 숫자, 시간 없어도", u[1].name === "나" && u[1].mine && u[1].unread === 1 && u[1].time === "", u[1]);
+		check("안 읽음: 이어 쓴 줄 끝 (1)은 내용", JSON.stringify(u[1].lines) === '["6시쯤","늦으면 연락할게 (1)"]', u[1]);
+		check("안 읽음: 단톡방 숫자·시간 같이", u[2].name === "지수" && u[2].unread === 3 && u[2].time === "오후 3:12", u[2]);
+		check("안 읽음: 내용 끝 괄호 숫자는 그대로", u[3].unread === 0 && u[3].lines[0] === "1번 (1)", u[3]);
+		check("안 읽음: 숫자 없으면 0", u[0].unread === 0);
+		check("안 읽음: 괄호뿐인 이름은 그대로 이름", u[4].name === "(2)" && u[4].unread === 0, u[4]);
+		check("안 읽음: 이름 칸 띄어 써도", (parseKakao("나 (2): 응")[0] as any).unread === 2);
 	}
 
 	console.log("에타·디씨");
@@ -519,7 +546,7 @@ function put(pl: any, skin: string, list: any[]) {
 		const rs = drawn.splice(0);
 		check("전체 탭 맨 아래 고마운 분들", rs[rs.length - 1].name === "고마운 분들" && rs[rs.length - 1].desc === THANKS && THANKS === "슈크림 / 슈쥬 / 내 3번 자아 / 보라괴물");
 		const man = JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "../manifest.json"), "utf8"));
-		check("id·이름", man.id === "mimic-style" && man.name === "Mimic Style");
+		check("id·이름", man.id === "mimic-style" && man.name === "Mimic");
 		check("설명 문구", JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "../manifest.json"), "utf8")).description === "노트를 여러 커뮤니티/어플 스타일로 변환합니다.");
 	}
 
@@ -790,7 +817,7 @@ function put(pl: any, skin: string, list: any[]) {
 		const blocks = [...String(note.data).matchAll(/```(mimic-\w+)\n([\s\S]*?)\n```/g)];
 		check("네 형식 예시가 다 있음", blocks.map((m) => m[1]).join() === "mimic-kakao,mimic-eta,mimic-dc,mimic-twitter");
 		const k = parseKakao(blocks[0][2]);
-		check("카톡 예시가 제대로 읽힘", k[0].kind === "date" && k.some((x: any) => x.kind === "notice") && k.some((x: any) => x.kind === "msg" && x.mine));
+		check("카톡 예시가 제대로 읽힘", k[0].kind === "date" && k.some((x: any) => x.kind === "notice") && k.some((x: any) => x.kind === "msg" && x.mine) && k.some((x: any) => x.kind === "msg" && x.mine && x.unread === 1));
 		const e = parseBoard(blocks[1][2]);
 		check("에타 예시가 제대로 읽힘", e.title !== "" && e.counts.length === 3 && e.comments[0].replies[0].writer);
 		const t = parseTwitter(blocks[3][2]);
