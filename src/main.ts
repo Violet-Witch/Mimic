@@ -327,7 +327,12 @@ export default class Mimic extends Plugin {
 		this.addCommand({
 			id: "import-photos",
 			name: "사진 가져오기",
-			callback: () => void this.pickAndImportPhotos(),
+			callback: () => {
+				// 노트를 편집 중이면 가져온 사진을 커서 자리에도 넣음
+				const view: any = (this.app.workspace as any).getActiveViewOfType?.(MarkdownView);
+				const editing = view && view.getMode?.() === "source" ? view : null;
+				void this.pickAndImportPhotos(editing?.editor ?? null, editing?.file?.path ?? "");
+			},
 		});
 		this.addCommand({
 			id: "make-theme-template",
@@ -598,16 +603,24 @@ export default class Mimic extends Plugin {
 		return { saved, skipped };
 	}
 
-	/** 사진 가져오기: 폰은 사진만 받는 고르기 창이라 보통 갤러리가 뜸 */
-	async pickAndImportPhotos() {
+	/**
+	 * 사진 가져오기: 폰은 사진만 받는 고르기 창이라 보통 갤러리가 뜸.
+	 * 편집 중인 노트(editor)가 있으면 저장한 사진을 고른 순서대로 커서 자리에 한 묶음으로 넣음 (설정 버튼은 저장만)
+	 */
+	async pickAndImportPhotos(editor?: Editor | null, sourcePath = "") {
 		if (!this.photoDir()) {
 			new Notice("설정에서 사진 가져올 폴더를 먼저 정합니다.");
 			return;
 		}
 		const files = await pickFiles("image/*", true);
-		if (!files.length) return;
+		if (files.length) await this.importFromDevice(files, editor, sourcePath);
+	}
+
+	/** 고른 기기 사진을 저장하고, 편집 중인 노트가 있으면 커서 자리에도 넣고 알림 */
+	async importFromDevice(files: File[], editor?: Editor | null, sourcePath = "") {
 		const { saved, skipped } = await this.importPhotos(files);
-		new Notice(`사진 ${saved.length}장을 ${this.photoDir()} 폴더에 넣었습니다.${skipped ? ` 그림이 아닌 파일 ${skipped}개는 건너뛰었습니다.` : ""}`);
+		if (editor && saved.length) insertText(editor, saved.map((p) => photoLine(this.app, p, sourcePath)).join("\n"));
+		new Notice(`사진 ${saved.length}장을 ${this.photoDir()} 폴더에 넣었습니다.${editor && saved.length ? " 노트에도 넣었습니다." : ""}${skipped ? ` 그림이 아닌 파일 ${skipped}개는 건너뛰었습니다.` : ""}`);
 	}
 
 	/**
@@ -1355,6 +1368,14 @@ const CSS_HINT: Record<Skin, string> = {
 	eta: ".mimic-person { color: pink; }",
 	dc: ".mimic-dc-nick { color: pink; }",
 };
+
+/** 볼트 사진 한 장의 사진 줄. 링크 모양은 옵시디언 설정(위키 링크·마크다운 링크, 경로 모양)을 따름 */
+export function photoLine(app: App, path: string, sourcePath: string): string {
+	const fm: any = (app as any).fileManager;
+	const f = app.vault.getAbstractFileByPath(path);
+	const link = f instanceof TFile && fm?.generateMarkdownLink ? fm.generateMarkdownLink(f, sourcePath) : `[[${path}]]`;
+	return link.startsWith("!") ? link : "!" + link;
+}
 
 /** 기기에서 고른 파일의 그림 확장자 (그림이 아니면 "") */
 export function imageExtOf(file: { name: string; type: string }): string {
@@ -2799,14 +2820,9 @@ export class PhotoPickModal extends Modal {
 		if (this.insertBtn) this.insertBtn.disabled = !this.picks.length;
 	}
 
-	/** 고른 순서대로 사진 줄. 링크 모양은 옵시디언 설정(위키 링크·마크다운 링크, 경로 모양)을 따름 */
+	/** 고른 순서대로 사진 줄 */
 	lines(): string[] {
-		const fm: any = (this.app as any).fileManager;
-		return this.picks.map((p) => {
-			const f = this.app.vault.getAbstractFileByPath(p);
-			const link = f instanceof TFile && fm?.generateMarkdownLink ? fm.generateMarkdownLink(f, this.sourcePath) : `[[${p}]]`;
-			return link.startsWith("!") ? link : "!" + link;
-		});
+		return this.picks.map((p) => photoLine(this.app, p, this.sourcePath));
 	}
 
 	insert() {

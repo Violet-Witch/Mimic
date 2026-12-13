@@ -1026,6 +1026,16 @@ body { --text-normal: red; }
 		check("이름이 겹치면 번호, 내용까지 같으면 있는 파일, 이름 없이 오면 형식으로 확장자", JSON.stringify(r.saved) === '["사진/가져옴/바다 2.jpg","사진/가져옴/바다.jpg","사진/가져옴/image.png"]', r);
 		check("그림이 아닌 파일·모르는 형식은 건너뜀", r.skipped === 2, r);
 		check("확장자 알아보기", imageExtOf({ name: "a.JPEG", type: "" }) === "jpeg" && imageExtOf({ name: "blob", type: "image/jpeg" }) === "jpg" && imageExtOf({ name: "a.pdf", type: "" }) === "");
+		const ed = fakeEditor("앞");
+		pl.app.fileManager = { generateMarkdownLink: (file: any) => `[[${file.name}]]` };
+		notices.length = 0;
+		await pl.importFromDevice([new File([new Uint8Array([7])], "산.png", { type: "image/png" }), new File([new Uint8Array([8])], "강.png", { type: "image/png" })], ed, "노트.md");
+		check("편집 중이면 가져온 사진을 고른 순서대로 커서 자리에 한 묶음", ed.text === "앞\n![[산.png]]\n![[강.png]]", ed.text);
+		check("알림에 노트에도 넣었다고", notices[0] === "사진 2장을 사진/가져옴 폴더에 넣었습니다. 노트에도 넣었습니다.", notices);
+		notices.length = 0;
+		const n = pl.app.files.length;
+		await pl.importFromDevice([new File([new Uint8Array([6])], "들.png", { type: "image/png" })], null);
+		check("편집 중이 아니면(설정 버튼) 저장만", pl.app.files.length === n + 1 && notices[0] === "사진 1장을 사진/가져옴 폴더에 넣었습니다.", notices);
 		pl.styleEl = { textContent: "" };
 		pl.updateCss();
 		check("숨기기 꺼져 있으면 그 폴더 CSS 없음", !pl.styleEl.textContent.includes('data-path="사진/가져옴"'));
