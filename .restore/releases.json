@@ -1,0 +1,205 @@
+[
+ {
+  "tag": "1.6.0",
+  "sha": "bab6b599badc4c73776a33634fcfe62637992576",
+  "name": "1.6.0",
+  "body": "",
+  "latest": false
+ },
+ {
+  "tag": "1.7.0",
+  "sha": "09c38f725652f51c3fd95a2b439ddfd906fe2411",
+  "name": "1.7.0",
+  "body": "**Full Changelog**: https://github.com/Violet-Witch/Mimic-style/commits/1.7.0",
+  "latest": false
+ },
+ {
+  "tag": "1.8.0",
+  "sha": "37e8f9c677b6aa33004d75ca48f247a42cd23ba7",
+  "name": "1.8.0",
+  "body": "**Full Changelog**: https://github.com/Violet-Witch/Mimic-style/compare/1.7.0...1.8.0",
+  "latest": false
+ },
+ {
+  "tag": "2.0.0",
+  "sha": "b84979722052dd5d4d6d3981433ef61622632d34",
+  "name": "2.0.0",
+  "body": "**Full Changelog**: https://github.com/Violet-Witch/Mimic-style/compare/1.8.0...2.0.0",
+  "latest": false
+ },
+ {
+  "tag": "2.1.0",
+  "sha": "835ce55e64df7a3b7207b41afe95e79926170f01",
+  "name": "2.1.0",
+  "body": "**Full Changelog**: https://github.com/Violet-Witch/Mimic-style/compare/2.0.0...2.1.0",
+  "latest": false
+ },
+ {
+  "tag": "2.1.1",
+  "sha": "5da72cd9ef0712f238a21e920d6eec0f1226ef83",
+  "name": "2.1.1",
+  "body": "**Full Changelog**: https://github.com/Violet-Witch/Mimic-style/compare/2.1.0...2.1.1",
+  "latest": false
+ },
+ {
+  "tag": "2.1.2",
+  "sha": "fcddf615019b1188f440827dc5f6c68f61490d66",
+  "name": "2.1.2",
+  "body": "**Full Changelog**: https://github.com/Violet-Witch/Mimic-style/compare/2.1.1...2.1.2",
+  "latest": false
+ },
+ {
+  "tag": "2.2.0",
+  "sha": "1455beef7718aa30d5d9b981ced5e6a29390e25e",
+  "name": "2.2.0",
+  "body": "**Full Changelog**: https://github.com/Violet-Witch/Mimic-style/compare/2.1.2...2.2.0",
+  "latest": false
+ },
+ {
+  "tag": "2.3.0",
+  "sha": "1cb4397894d17dcc8d7567137907c08eba889ee2",
+  "name": "2.3.0",
+  "body": "**Full Changelog**: https://github.com/Violet-Witch/Mimic-style/compare/2.2.0...2.3.0",
+  "latest": false
+ },
+ {
+  "tag": "2.4.0",
+  "sha": "cde53abde87534e036f3d7290ee12b1202c34ee4",
+  "name": "2.4.0",
+  "body": "**Full Changelog**: https://github.com/Violet-Witch/Mimic-style/compare/2.3.0...2.4.0",
+  "latest": false
+ },
+ {
+  "tag": "2.4.1",
+  "sha": "78f922a144793c55347711601b630ee76441e1bf",
+  "name": "2.4.1",
+  "body": "**Full Changelog**: https://github.com/Violet-Witch/Mimic-style/compare/2.4.0...2.4.1",
+  "latest": false
+ },
+ {
+  "tag": "2.4.2",
+  "sha": "29180bd64211e3e77b120507465f9176364df16a",
+  "name": "2.4.2",
+  "body": "**Full Changelog**: https://github.com/Violet-Witch/Mimic-style/compare/2.4.1...2.4.2",
+  "latest": false
+ },
+ {
+  "tag": "2.5.0",
+  "sha": "b1e275e19a42938986b3f3c64c68412102a208b1",
+  "name": "2.5.0",
+  "body": "**Full Changelog**: https://github.com/Violet-Witch/Mimic-style/compare/2.4.2...2.5.0",
+  "latest": false
+ },
+ {
+  "tag": "2.5.1",
+  "sha": "066ab4b18be315ef779b6478eef311d63372d7ff",
+  "name": "2.5.1",
+  "body": "**Full Changelog**: https://github.com/Violet-Witch/Mimic-style/compare/2.5.0...2.5.1",
+  "latest": false
+ },
+ {
+  "tag": "2.5.2",
+  "sha": "bce441b939fca67d5b59459419438badb3f0a900",
+  "name": "2.5.2",
+  "body": "**Full Changelog**: https://github.com/Violet-Witch/Mimic-style/compare/2.5.1...2.5.2",
+  "latest": false
+ },
+ {
+  "tag": "2.5.3",
+  "sha": "6ef4e95cef74c98ca56e4eecf82a275baf3192a4",
+  "name": "2.5.3",
+  "body": "**Full Changelog**: https://github.com/Violet-Witch/Mimic-style/compare/2.5.2...2.5.3",
+  "latest": false
+ },
+ {
+  "tag": "2.5.4",
+  "sha": "4d9c9a89478468f1c140c5a900de9ee037304e20",
+  "name": "2.5.4",
+  "body": "**Full Changelog**: https://github.com/Violet-Witch/Mimic-style/compare/2.5.3...2.5.4",
+  "latest": false
+ },
+ {
+  "tag": "2.5.5",
+  "sha": "3f97b4b7aefc7933a3ea9e348c95001df6ee37d4",
+  "name": "2.5.5",
+  "body": "**Full Changelog**: https://github.com/Violet-Witch/Mimic-style/compare/2.5.4...2.5.5",
+  "latest": false
+ },
+ {
+  "tag": "2.5.6",
+  "sha": "ecfb076ee7dbbb2909289db9d5b43296424cf2ff",
+  "name": "2.5.6",
+  "body": "**Full Changelog**: https://github.com/Violet-Witch/Mimic-style/compare/2.5.5...2.5.6",
+  "latest": false
+ },
+ {
+  "tag": "2.6.0",
+  "sha": "ac23cfef234f27104a1308f7841d576f02767e09",
+  "name": "2.6.0",
+  "body": "**Full Changelog**: https://github.com/Violet-Witch/Mimic-style/compare/2.5.6...2.6.0",
+  "latest": false
+ },
+ {
+  "tag": "2.7.0",
+  "sha": "c2c774b40bb93378295ef3d95dab4b5e9d333617",
+  "name": "2.7.0",
+  "body": "**Full Changelog**: https://github.com/Violet-Witch/Mimic-style/compare/2.6.0...2.7.0",
+  "latest": false
+ },
+ {
+  "tag": "2.7.1",
+  "sha": "4533f08668aea3a47eb687cef967471a1e64bea3",
+  "name": "2.7.1",
+  "body": "**Full Changelog**: https://github.com/Violet-Witch/Mimic-style/compare/2.7.0...2.7.1",
+  "latest": false
+ },
+ {
+  "tag": "2.8.0",
+  "sha": "6d60bf3cc480db39647dd302096f6c255afac683",
+  "name": "2.8.0",
+  "body": "**Full Changelog**: https://github.com/Violet-Witch/Mimic-style/compare/2.7.1...2.8.0",
+  "latest": false
+ },
+ {
+  "tag": "2.9.0",
+  "sha": "87964561f978e48bb5172bd5dcf2137a71f70d2f",
+  "name": "2.9.0",
+  "body": "**Full Changelog**: https://github.com/Violet-Witch/Mimic-style/compare/2.8.0...2.9.0",
+  "latest": false
+ },
+ {
+  "tag": "2.9.1",
+  "sha": "191de7aeb8ea9271e23a859622e19fb4c6380a44",
+  "name": "2.9.1",
+  "body": "**Full Changelog**: https://github.com/Violet-Witch/Mimic-style/compare/2.9.0...2.9.1",
+  "latest": false
+ },
+ {
+  "tag": "2.10.0",
+  "sha": "518a7c9941a0583c5b3997abc6f673efe7329c88",
+  "name": "2.10.0",
+  "body": "## What's Changed\n* Mimic 2.10.0: 사진 상자, 카톡 안 읽음 숫자, 이름 Mimic by @Violet-Witch in https://github.com/Violet-Witch/Mimic-style/pull/1\n\n## New Contributors\n* @Violet-Witch made their first contribution in https://github.com/Violet-Witch/Mimic-style/pull/1\n\n**Full Changelog**: https://github.com/Violet-Witch/Mimic-style/compare/2.9.1...2.10.0",
+  "latest": false
+ },
+ {
+  "tag": "2.11.0",
+  "sha": "2c4c2c133858d0268c32651442280aac50deabcc",
+  "name": "2.11.0",
+  "body": "**Full Changelog**: https://github.com/Violet-Witch/Mimic-style/compare/2.10.0...2.11.0",
+  "latest": false
+ },
+ {
+  "tag": "2.12.0",
+  "sha": "f841c68c58205ae06b586d0c6e75289613bb510c",
+  "name": "2.12.0",
+  "body": "**Full Changelog**: https://github.com/Violet-Witch/Mimic-style/compare/2.11.0...2.12.0",
+  "latest": false
+ },
+ {
+  "tag": "2.12.1",
+  "sha": "0491470f038352c9af490ee38e04babd2e3b9bb4",
+  "name": "2.12.1",
+  "body": "**Full Changelog**: https://github.com/Violet-Witch/Mimic-style/compare/2.12.0...2.12.1",
+  "latest": true
+ }
+]
